@@ -61,15 +61,18 @@ try {
         $mutations = ['user_status','provider_verify','certificate_verify','category_save','category_delete','booking_status','review_moderate','dispute_open','dispute_resolve','provider_support_reply','refund_request','payout_approve', 'cashout_approve', 'cashout_reject'];
         
         if ($action === 'cashout_approve' || $action === 'cashout_reject') {
-            $id = trim((string)($_POST['record_id'] ?? ''));
+            $recoverResource = true;
+            $id = Security::uuid(trim((string)($_POST['record_id'] ?? '')));
             $reason = trim((string)($_POST['reason'] ?? ''));
             if ($action === 'cashout_reject' && mb_strlen($reason) < 5) {
                 throw new ApiException(400, 'Please provide a valid reason for rejection.');
             }
-            $newStatus = $action === 'cashout_approve' ? 'Completed' : 'Rejected';
-            $payload = [ 'status' => $newStatus, 'processed_at' => date('c') ];
-            $api->request('PATCH', '/rest/v1/provider_withdrawals?id=eq.'.$id, $payload, $_SESSION['auth']['access_token']);
-            $_SESSION['flash'] = "Cashout request has been marked as $newStatus.";
+            $result = $api->rpc('admin_process_cashout', [
+                'p_action' => $action,
+                'p_record_id' => $id,
+                'p_reason' => $reason === '' ? null : $reason,
+            ]);
+            $_SESSION['flash'] = $result['message'] ?? 'Cashout request updated.';
             $redirect(url('payouts'));
         }
 
@@ -81,25 +84,13 @@ try {
         if ($version !== null && (!is_string($version) || !preg_match('/^[a-f0-9]{32}$/', $version))) { throw new ApiException(400,'Invalid record version.'); }
         $payload = array_intersect_key($_POST, array_flip(['reason','active','status','verified','name','description','color','parent_id','display_order','decision','subject','amount']));
         foreach ($payload as $value) { if (!is_string($value)) { throw new ApiException(400,'Invalid form data.'); } }
-        $uploadedIcon = null;
-        if ($action === 'category_save' && isset($_FILES['icon_file']) && $_FILES['icon_file']['error'] !== UPLOAD_ERR_NO_FILE) {
-            $file=$_FILES['icon_file'];
-            if ($file['error']!==UPLOAD_ERR_OK || $file['size']>1048576 || !is_uploaded_file($file['tmp_name'])) { throw new ApiException(400,'Choose a PNG, JPEG or WebP icon up to 1 MB.'); }
-            $mime=(new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
-            $extensions=['image/png'=>'png','image/jpeg'=>'jpg','image/webp'=>'webp'];
-            $image=isset($extensions[$mime]) ? @getimagesize($file['tmp_name']) : false;
-            if (!$image || ($image['mime'] ?? '')!==$mime || $image[0]>2000 || $image[1]>2000) { throw new ApiException(400,'Choose a valid PNG, JPEG or WebP image up to 2000 × 2000 pixels.'); }
-            $uploadedIcon=bin2hex(random_bytes(16)).'.'.$extensions[$mime];
-            $api->upload('/storage/v1/object/category-icons/'.$uploadedIcon,file_get_contents($file['tmp_name']),$mime,$_SESSION['auth']['access_token']);
-            $payload['icon_url']=$config->supabaseUrl.'/storage/v1/object/public/category-icons/'.$uploadedIcon;
+        if ($action === 'category_save') {
+            $payload['color'] = '#ea580c';
+            $payload['icon_url'] = trim((string)($_POST['icon_option'] ?? ''));
         }
-        try { $result = $action==='provider_support_reply'
+        $result = $action==='provider_support_reply'
             ? $api->rpc('admin_reply_provider_ticket',['record_id'=>Security::uuid($id),'expected_version'=>$version,'payload'=>$payload])
-            : $api->rpc('admin_mutate',['action_name'=>$action,'record_id'=>$id === '' ? null : Security::uuid($id),'expected_version'=>$version,'payload'=>$payload]); }
-        catch (Throwable $failure) {
-            if($uploadedIcon!==null) { try { $api->request('DELETE','/storage/v1/object/category-icons',['prefixes'=>[$uploadedIcon]],$_SESSION['auth']['access_token']); } catch(Throwable) { error_log('Unable to remove an unused category icon.'); } }
-            throw $failure;
-        }
+            : $api->rpc('admin_mutate',['action_name'=>$action,'record_id'=>$id === '' ? null : Security::uuid($id),'expected_version'=>$version,'payload'=>$payload]);
         $_SESSION['flash']=$result['message'];
         if ($action==='refund_request') { $redirect(url('refunds',['id'=>$result['id']])); }
         $redirect(url(in_array($page,$resources,true) ? $page : 'dashboard',Workspace::filters($_GET)));
@@ -146,7 +137,6 @@ try {
         } elseif (in_array($page,$resources,true)) {
             [$data,$detail,$categoryChoices]=Workspace::resource($api,$page,$_GET);
             
-            // ▼▼▼ 新增：为了 Payouts 弹窗获取数据 ▼▼▼
             if ($page === 'payouts' && !empty($_GET['id'])) {
                 $detail = null;
                 foreach (($data['cashouts'] ?? []) as $c) {
@@ -156,7 +146,6 @@ try {
                     }
                 }
             }
-            // ▲▲▲ 新增结束 ▲▲▲
         }
         if (isset($_GET['export'])) {
             if (!in_array($page,['analytics','bookings'],true)) { throw new ApiException(400,'Export is unavailable for this page.'); }
@@ -212,8 +201,7 @@ try {
         try {
             [$data,$detail,$categoryChoices]=Workspace::resource($api,$page,$_GET);
             $formRecovery=Workspace::recovery($_POST);
-            if ($exception->status===409 && ($_POST['action'] ?? '') !== 'refund_process') { $error='This record changed since you opened it. The latest details are shown below; review your changes before saving again.'; }
-            if (!empty($_FILES['icon_file']) && $_FILES['icon_file']['error']!==UPLOAD_ERR_NO_FILE) { $error.=' Select the icon file again before retrying.'; }
+            if ($exception->status===409 && ($_POST['action'] ?? '') !== 'refund_process') { $error=$exception->getMessage(); }
         } catch (Throwable) {
             $data=[]; $detail=null;
             $error.=' Reopen the record to try again.';
