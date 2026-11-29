@@ -2,8 +2,8 @@
 declare(strict_types=1);
 
 /** HTTP regression tests against an isolated copy of the admin site and local Supabase contracts.
- * Run: .tools/php/php.exe -d extension_dir=.tools/php/ext admin/tests/run.php
- * No external service, Composer, real credentials or source application files are modified.
+- Run: .tools/php/php.exe -d extension_dir=.tools/php/ext admin/tests/run.php
+- No external service, Composer, real credentials or source application files are modified.
  */
 if (!extension_loaded('curl') || !extension_loaded('mbstring')) {
     fwrite(STDERR, "Enable curl and mbstring before running the suite.\n"); exit(2);
@@ -374,32 +374,26 @@ try {
         $entries=logs('/rest/v1/rpc/admin_mutate'); $entry=end($entries);
         assertThat($entry['body']['record_id']===null && $entry['body']['expected_version']===null,'New category should not have an existing identity/version.');
     });
-    test('category icon upload validates content and generates a safe storage name',function() use (&$csrf,$record,$version,$runtime,$environment): void {
-        $file=$runtime.'/icon.png'; file_put_contents($file,base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/ZioAAAAASUVORK5CYII='));
-        $fields=['csrf'=>$csrf,'action'=>'category_save','record_id'=>$record,'version'=>$version,'name'=>'Plumbing','description'=>'Household plumbing','color'=>'#F97316','parent_id'=>'','display_order'=>'2','active'=>'true'];
-        expectRedirect(request('POST',['page'=>'categories'],$fields,['icon_file'=>new CURLFile($file,'image/png','untrusted-name.php')]),'categories');
+    test('category icon selection forwards valid Flutter icon key and default brand color',function() use (&$csrf,$record,$version): void {
+        $fields=['csrf'=>$csrf,'action'=>'category_save','record_id'=>$record,'version'=>$version,'name'=>'Plumbing','description'=>'Household plumbing','icon_option'=>'Icons.plumbing','parent_id'=>'','display_order'=>'2','active'=>'true'];
+        expectRedirect(request('POST',['page'=>'categories'],$fields),'categories');
         $entries=logs('/rest/v1/rpc/admin_mutate'); $entry=end($entries);
-        assertThat(preg_match('~^'.preg_quote($environment['SUPABASE_URL'],'~').'/storage/v1/object/public/category-icons/[a-f0-9]{32}\.png$~',$entry['body']['payload']['icon_url']??'')===1,'Uploaded image did not get a generated PNG name.');
-        $uploads=array_values(array_filter(logs(),static fn(array $request): bool=>str_starts_with($request['path'],'/storage/v1/object/category-icons/') && $request['method']==='POST'));
-        assertThat(count($uploads)===1 && $uploads[0]['content_type']==='image/png' && $uploads[0]['content_bytes']===filesize($file),'Upload content/type contract changed.');
-        assertThat($uploads[0]['token']==='fixture-access-aal2','Upload did not use verified administrator access.');
+        assertThat(($entry['body']['payload']['icon_url']??'')==='Icons.plumbing','Selected Flutter icon key was not forwarded.');
+        assertThat(($entry['body']['payload']['color']??'')==='#ea580c','Default orange brand color was not applied.');
     });
-    test('failed category mutation removes its uploaded orphan icon',function() use (&$csrf,$record,$runtime): void {
-        $response=request('POST',['page'=>'categories'],['csrf'=>$csrf,'action'=>'category_save','record_id'=>$record,'version'=>str_repeat('b',32),'name'=>'Plumbing','color'=>'#F97316','active'=>'true'],['icon_file'=>new CURLFile($runtime.'/icon.png','image/png','icon.png')]);
-        expectStatus($response,409);
-        $entries=logs('/storage/v1/object/category-icons'); $cleanup=end($entries);
-        assertThat($cleanup['method']==='DELETE' && count($cleanup['body']['prefixes'])===1,'Orphan icon cleanup was not requested.');
+    test('empty category icon selection forwards empty icon_url cleanly',function() use (&$csrf,$record,$version): void {
+        $fields=['csrf'=>$csrf,'action'=>'category_save','record_id'=>$record,'version'=>$version,'name'=>'General Repair','description'=>'General services','icon_option'=>'','parent_id'=>'','display_order'=>'1','active'=>'true'];
+        expectRedirect(request('POST',['page'=>'categories'],$fields),'categories');
+        $entries=logs('/rest/v1/rpc/admin_mutate'); $entry=end($entries);
+        assertThat(($entry['body']['payload']['icon_url']??null)==='','Empty icon selection did not forward an empty string.');
     });
-    test('unsupported category image is rejected before uploading',function() use (&$csrf,$record,$version,$runtime): void {
-        $file=$runtime.'/icon.gif'; file_put_contents($file,base64_decode('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'));
-        $before=count(logs());
-        expectStatus(request('POST',['page'=>'categories'],['csrf'=>$csrf,'action'=>'category_save','record_id'=>$record,'version'=>$version,'name'=>'Plumbing'],['icon_file'=>new CURLFile($file,'image/png','image.png')]),400);
-        $new=array_slice(logs(),$before);
-        assertThat(count(array_filter($new,static fn(array $request): bool=>str_starts_with($request['path'],'/storage/v1/object/category-icons/')))===0,'Unsupported image reached storage.');
+    test('unsupported category icon key is rejected before reaching mutation RPC',function() use (&$csrf,$record,$version): void {
+        $before=count(logs('/rest/v1/rpc/admin_mutate'));
+        expectStatus(request('POST',['page'=>'categories'],['csrf'=>$csrf,'action'=>'category_save','record_id'=>$record,'version'=>$version,'name'=>'Plumbing','icon_option'=>'Icons.invalid_custom_script']),400);
+        assertThat(count(logs('/rest/v1/rpc/admin_mutate'))===$before,'Invalid category icon key reached mutation RPC.');
     });
-    test('malformed image bytes return a controlled validation error',function() use (&$csrf,$record,$version,$runtime): void {
-        $file=$runtime.'/truncated.png'; file_put_contents($file,"\x89PNG\r\n\x1a\n");
-        expectStatus(request('POST',['page'=>'categories'],['csrf'=>$csrf,'action'=>'category_save','record_id'=>$record,'version'=>$version,'name'=>'Plumbing'],['icon_file'=>new CURLFile($file,'image/png','truncated.png')]),400);
+    test('invalid category version returns a controlled validation error',function() use (&$csrf,$record): void {
+        expectStatus(request('POST',['page'=>'categories'],['csrf'=>$csrf,'action'=>'category_save','record_id'=>$record,'version'=>'not-a-valid-md5-version','name'=>'Plumbing','icon_option'=>'Icons.plumbing']),400);
     });
     test('invalid identifier, array version and array payload cannot reach mutation RPC',function() use (&$csrf,$record,$version): void {
         $before=count(logs('/rest/v1/rpc/admin_mutate'));

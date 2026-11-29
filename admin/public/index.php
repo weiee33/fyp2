@@ -85,8 +85,22 @@ try {
         $payload = array_intersect_key($_POST, array_flip(['reason','active','status','verified','name','description','color','parent_id','display_order','decision','subject','amount']));
         foreach ($payload as $value) { if (!is_string($value)) { throw new ApiException(400,'Invalid form data.'); } }
         if ($action === 'category_save') {
+            $allowedIcons = [
+                'Icons.cleaning_services', 'Icons.plumbing', 'Icons.electrical_services',
+                'Icons.ac_unit', 'Icons.handyman', 'Icons.format_paint',
+                'Icons.carpenter', 'Icons.pest_control', 'Icons.grass',
+                'Icons.local_shipping', 'Icons.security', 'Icons.home_repair_service',
+                'Icons.kitchen', 'Icons.water_damage', 'Icons.roofing',
+                'Icons.local_laundry_service', 'Icons.child_care', 'Icons.pets',
+                'Icons.directions_car', 'Icons.computer', 'Icons.build',
+                'Icons.miscellaneous_services',
+            ];
+            $iconOption = trim((string)($_POST['icon_option'] ?? ''));
+            if ($iconOption !== '' && !in_array($iconOption, $allowedIcons, true)) {
+                throw new ApiException(400, 'Choose a valid category icon.');
+            }
             $payload['color'] = '#ea580c';
-            $payload['icon_url'] = trim((string)($_POST['icon_option'] ?? ''));
+            $payload['icon_url'] = $iconOption;
         }
         $result = $action==='provider_support_reply'
             ? $api->rpc('admin_reply_provider_ticket',['record_id'=>Security::uuid($id),'expected_version'=>$version,'payload'=>$payload])
@@ -201,7 +215,7 @@ try {
         try {
             [$data,$detail,$categoryChoices]=Workspace::resource($api,$page,$_GET);
             $formRecovery=Workspace::recovery($_POST);
-            if ($exception->status===409 && ($_POST['action'] ?? '') !== 'refund_process') { $error=$exception->getMessage(); }
+            if ($exception->status===409 && ($_POST['action'] ?? '') !== 'refund_process') { $error=$exception->getMessage().' The latest details are shown below.'; }
         } catch (Throwable) {
             $data=[]; $detail=null;
             $error.=' Reopen the record to try again.';
