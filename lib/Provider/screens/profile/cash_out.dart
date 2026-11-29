@@ -69,15 +69,33 @@ class _CashOutScreenState extends State<CashOutScreen> {
       final uid = _supabase.auth.currentUser?.id;
       if (uid == null) return;
 
-      final profile = await _supabase.from('provider_profiles').select('provider_id').eq('user_id', uid).maybeSingle();
+      final profile = await _supabase
+          .from('provider_profiles')
+          .select('provider_id')
+          .eq('user_id', uid)
+          .maybeSingle();
       if (profile == null) return;
       final providerId = profile['provider_id'].toString();
 
-      final earningsRes = await _supabase.from('provider_earnings').select('net_earnings').eq('provider_id', providerId).eq('payout_status', 'Completed');
-      final totalEarnings = earningsRes.fold<double>(0.0, (sum, row) => sum + ((row['net_earnings'] as num?)?.toDouble() ?? 0.0));
+      final earningsRes = await _supabase
+          .from('provider_earnings')
+          .select('net_earnings')
+          .eq('provider_id', providerId)
+          .eq('payout_status', 'Completed');
+      final totalEarnings = earningsRes.fold<double>(
+        0.0,
+            (sum, row) => sum + ((row['net_earnings'] as num?)?.toDouble() ?? 0.0),
+      );
 
-      final withdrawalsRes = await _supabase.from('provider_withdrawals').select('amount').eq('provider_id', providerId).neq('status', 'Rejected');
-      final totalWithdrawn = withdrawalsRes.fold<double>(0.0, (sum, row) => sum + ((row['amount'] as num?)?.toDouble() ?? 0.0));
+      final withdrawalsRes = await _supabase
+          .from('provider_withdrawals')
+          .select('amount')
+          .eq('provider_id', providerId)
+          .neq('status', 'Rejected');
+      final totalWithdrawn = withdrawalsRes.fold<double>(
+        0.0,
+            (sum, row) => sum + ((row['amount'] as num?)?.toDouble() ?? 0.0),
+      );
 
       if (mounted) {
         setState(() {
@@ -114,37 +132,76 @@ class _CashOutScreenState extends State<CashOutScreen> {
   }
 
   void _nextStep() {
+    final lang = Localizations.localeOf(context).languageCode;
+    final isZh = lang == 'zh';
+    final isMs = lang == 'ms';
+
     if (_currentStep == 0) {
       final error = _validateAmount(_amount.text);
       if (error != null) {
-        _showErrorSnackBar(error);
+        _showErrorDialog(error);
         return;
       }
       setState(() => _currentStep = 1);
     } else if (_currentStep == 1) {
       if (_selectedBank == null) {
-        _showErrorSnackBar('Please select a bank.');
+        _showErrorDialog(
+          isZh ? '请选择银行。' : (isMs ? 'Sila pilih bank.' : 'Please select a bank.'),
+        );
         return;
       }
       if (_selectedBank == 'Others' && _otherBankName.text.trim().isEmpty) {
-        _showErrorSnackBar('Please enter the bank name.');
+        _showErrorDialog(
+          isZh ? '请输入银行名称。' : (isMs ? 'Sila masukkan nama bank.' : 'Please enter the bank name.'),
+        );
         return;
       }
       if (_bankAccount.text.trim().isEmpty) {
-        _showErrorSnackBar('Please enter the bank account.');
+        _showErrorDialog(
+          isZh ? '请输入银行账号。' : (isMs ? 'Sila masukkan nombor akaun bank.' : 'Please enter the bank account.'),
+        );
         return;
       }
       if (_accountName.text.trim().isEmpty) {
-        _showErrorSnackBar('Please enter the account name.');
+        _showErrorDialog(
+          isZh ? '请输入账户名称。' : (isMs ? 'Sila masukkan nama akaun.' : 'Please enter the account name.'),
+        );
         return;
       }
       _submit();
     }
   }
 
-  void _showErrorSnackBar(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: Colors.red),
+  void _showErrorDialog(String message) {
+    final lang = Localizations.localeOf(context).languageCode;
+    final isZh = lang == 'zh';
+    final isMs = lang == 'ms';
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: [
+            const Icon(Icons.error_outline, color: Colors.red),
+            const SizedBox(width: 8),
+            Text(
+              isZh ? '提示' : (isMs ? 'Notis' : 'Notice'),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+          ],
+        ),
+        content: Text(message, style: const TextStyle(fontSize: 15)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(
+              isZh ? '确定' : 'OK',
+              style: const TextStyle(color: _primaryOrange, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -166,7 +223,11 @@ class _CashOutScreenState extends State<CashOutScreen> {
       if (uid == null) throw Exception('Not logged in');
 
       final finalBankName = _selectedBank == 'Others' ? _otherBankName.text.trim() : _selectedBank!;
-      final profile = await _supabase.from('provider_profiles').select('provider_id').eq('user_id', uid).single();
+      final profile = await _supabase
+          .from('provider_profiles')
+          .select('provider_id')
+          .eq('user_id', uid)
+          .single();
       final providerId = profile['provider_id'].toString();
 
       await _service.updateProfile({
@@ -195,7 +256,6 @@ class _CashOutScreenState extends State<CashOutScreen> {
         _isSuccess = true;
         _submittedReceipt = response;
       });
-
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -210,22 +270,34 @@ class _CashOutScreenState extends State<CashOutScreen> {
   String? _validateAmount(String? v) {
     final lang = Localizations.localeOf(context).languageCode;
     if (v == null || v.trim().isEmpty) {
-      return lang == 'zh' ? '请输入提现金额' : (lang == 'ms' ? 'Masukkan jumlah pengeluaran' : 'Please enter withdrawal amount');
+      return lang == 'zh'
+          ? '请输入提现金额'
+          : (lang == 'ms' ? 'Masukkan jumlah pengeluaran' : 'Please enter withdrawal amount');
     }
     final n = double.tryParse(v.trim());
     if (n == null) {
-      return lang == 'zh' ? '请输入有效的数字' : (lang == 'ms' ? 'Masukkan nombor yang sah' : 'Enter a valid number');
+      return lang == 'zh'
+          ? '请输入有效的数字'
+          : (lang == 'ms' ? 'Masukkan nombor yang sah' : 'Enter a valid number');
     }
     if (n <= 0) {
-      return lang == 'zh' ? '提现金额必须大于 0' : (lang == 'ms' ? 'Jumlah mesti lebih daripada 0' : 'Amount must be greater than 0');
+      return lang == 'zh'
+          ? '提现金额必须大于 0'
+          : (lang == 'ms' ? 'Jumlah mesti lebih daripada 0' : 'Amount must be greater than 0');
     }
     if (n > _availableBalance) {
-      return lang == 'zh' ? '提现金额不能超过您的可用余额' : (lang == 'ms' ? 'Jumlah tidak boleh melebihi baki tersedia anda' : 'Amount cannot exceed your available balance');
+      return lang == 'zh'
+          ? '提现金额不能超过您的可用余额'
+          : (lang == 'ms' ? 'Jumlah tidak boleh melebihi baki tersedia anda' : 'Amount cannot exceed your available balance');
     }
     return null;
   }
 
   void _showBankPicker() {
+    final lang = Localizations.localeOf(context).languageCode;
+    final isZh = lang == 'zh';
+    final isMs = lang == 'ms';
+
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -239,7 +311,7 @@ class _CashOutScreenState extends State<CashOutScreen> {
               Padding(
                 padding: const EdgeInsets.all(16.0),
                 child: Text(
-                  'Select Bank',
+                  isZh ? '选择银行' : (isMs ? 'Pilih Bank' : 'Select Bank'),
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                 ),
               ),
@@ -253,7 +325,11 @@ class _CashOutScreenState extends State<CashOutScreen> {
                     final bank = _malaysianBanks[index];
                     final isSelected = _selectedBank == bank;
                     return ListTile(
-                      title: Text(bank),
+                      title: Text(
+                        bank == 'Others'
+                            ? (isZh ? '其他 (Others)' : (isMs ? 'Lain-lain (Others)' : 'Others'))
+                            : bank,
+                      ),
                       trailing: isSelected ? const Icon(Icons.check, color: _primaryOrange) : null,
                       onTap: () {
                         setState(() => _selectedBank = bank);
@@ -388,13 +464,15 @@ class _CashOutScreenState extends State<CashOutScreen> {
           decoration: BoxDecoration(
             color: circleColor,
             shape: BoxShape.circle,
-            boxShadow: isActive ? [
+            boxShadow: isActive
+                ? [
               BoxShadow(
                 color: _primaryOrange.withValues(alpha: 0.4),
                 blurRadius: 8,
                 spreadRadius: 2,
               )
-            ] : [],
+            ]
+                : [],
           ),
           child: Center(
             child: isCompleted
@@ -474,6 +552,15 @@ class _CashOutScreenState extends State<CashOutScreen> {
   }
 
   Widget _buildBankForm(bool isZh, bool isMs) {
+    String displayBankText;
+    if (_selectedBank == null) {
+      displayBankText = isZh ? '选择银行' : (isMs ? 'Pilih bank' : 'Select a bank');
+    } else if (_selectedBank == 'Others') {
+      displayBankText = isZh ? '其他 (Others)' : (isMs ? 'Lain-lain (Others)' : 'Others');
+    } else {
+      displayBankText = _selectedBank!;
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -496,7 +583,7 @@ class _CashOutScreenState extends State<CashOutScreen> {
               children: [
                 Expanded(
                   child: Text(
-                    _selectedBank ?? (isZh ? '选择银行' : (isMs ? 'Pilih bank' : 'Select a bank')),
+                    displayBankText,
                     style: TextStyle(fontSize: 16, color: _selectedBank == null ? Colors.grey : Colors.black87),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -588,7 +675,9 @@ class _CashOutScreenState extends State<CashOutScreen> {
         const SizedBox(height: 24),
         Center(
           child: Text(
-            isZh ? '正在处理您的提现请求...' : (isMs ? 'Memproses permintaan pengeluaran anda...' : 'Processing your withdrawal request...'),
+            isZh
+                ? '正在处理您的提现请求...'
+                : (isMs ? 'Memproses permintaan pengeluaran anda...' : 'Processing your withdrawal request...'),
             style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
             textAlign: TextAlign.center,
           ),
@@ -648,7 +737,8 @@ class _CashOutScreenState extends State<CashOutScreen> {
     if (dateStr.isNotEmpty) {
       final dt = DateTime.tryParse(dateStr)?.toLocal();
       if (dt != null) {
-        formattedDate = '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')} '
+        formattedDate =
+        '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')} '
             '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
       }
     }
