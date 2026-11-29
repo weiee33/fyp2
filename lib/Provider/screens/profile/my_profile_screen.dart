@@ -4,6 +4,7 @@ import 'package:fyp2/shared/localization/language_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../shared/chat/chat_inbox_screen.dart';
+import 'package:fyp2/shared/chat/chat_service.dart';
 import 'package:fyp2/Provider/services/profile_service.dart';
 import 'package:fyp2/Provider/services/auth_service.dart';
 import 'package:fyp2/Provider/services/notification_service.dart';
@@ -15,8 +16,9 @@ import 'working_hours_screen.dart';
 import 'privacy_screen.dart';
 import 'about_app_screen.dart';
 import 'help_centre.dart';
+import 'cash_out.dart';
+import 'receipt.dart'; // 👈 引入刚才新建的页面
 import 'package:fyp2/Customer/screens/auth/customer_forgot_password_screen.dart';
-
 
 import 'package:fyp2/Provider/screens/services/my_services_screen.dart';
 import 'package:fyp2/Provider/screens/bookings/my_bookings_screen.dart';
@@ -43,21 +45,18 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
   final _service = ProfileService();
   final _auth = AuthService();
   final _notificationService = NotificationService();
+  final _chatService = ChatService();
 
   Map<String, dynamic>? _profile;
   bool _loading = true;
 
-  // Tab index
   int _tab = 0;
 
-  // Scroll-driven navigation visibility
   bool _navVisible = true;
   double _scrollTravel = 0;
 
-  // Bio Expand State
   bool _isBioExpanded = false;
 
-  // 折叠面板展开状态
   bool _accountExpanded = true;
   bool _serviceExpanded = false;
   bool _earningsExpanded = false;
@@ -188,6 +187,19 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     );
   }
 
+  Future<int> _getTotalUnreadChats() async {
+    try {
+      final inboxList = await _chatService.inbox();
+      int totalUnread = 0;
+      for (var chat in inboxList) {
+        totalUnread += (chat['unread_count'] as num? ?? 0).toInt();
+      }
+      return totalUnread;
+    } catch (e) {
+      return 0;
+    }
+  }
+
   Future<void> _openNotifications() async {
     await Navigator.push(
       context,
@@ -206,7 +218,6 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     );
   }
 
-  // ============= Pop-up Box 弹窗 =============
   void _showAppDialog({required String title, required String message, required bool isError}) {
     showDialog(
       context: context,
@@ -284,7 +295,10 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     final lang = Localizations.localeOf(context).languageCode;
 
     final pages = [
-      ProviderHomeScreen(onNavigateToTab: _selectTab),
+      KeyedSubtree(
+        key: ValueKey('home_$_tab'),
+        child: ProviderHomeScreen(onNavigateToTab: _selectTab),
+      ),
       const MyBookingsScreen(),
       const AiJobMatchingScreen(),
       const AiScheduleScreen(),
@@ -308,51 +322,76 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
           style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white),
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.chat_bubble_outline),
-            tooltip: lang == 'zh'
-                ? '聊天'
-                : (lang == 'ms' ? 'Sembang' : 'Chats'),
-            onPressed: _openChats,
+          FutureBuilder<int>(
+            future: _getTotalUnreadChats(),
+            builder: (context, snapshot) {
+              final unreadChat = snapshot.data ?? 0;
+              return Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.chat_bubble_outline, color: Colors.white, size: 24),
+                    onPressed: _openChats,
+                    tooltip: lang == 'zh'
+                        ? '聊天'
+                        : (lang == 'ms' ? 'Sembang' : 'Chats'),
+                  ),
+                  if (unreadChat > 0)
+                    Positioned(
+                      right: 4,
+                      top: 4,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                        decoration: const BoxDecoration(
+                            color: Colors.red, shape: BoxShape.circle),
+                        constraints: const BoxConstraints(
+                            minWidth: 18, minHeight: 18),
+                        child: Text(
+                          unreadChat > 99 ? '99+' : '$unreadChat',
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
-          FutureBuilder<List>(
+          FutureBuilder<List<Map<String, dynamic>>>(
             future: _notificationService.getMyNotifications(),
             builder: (context, snapshot) {
               final unread = (snapshot.data ?? [])
                   .where((n) => n['is_read'] != true)
                   .length;
               return Stack(
+                clipBehavior: Clip.none,
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.notifications_outlined),
+                    icon: const Icon(Icons.notifications_outlined, color: Colors.white, size: 24),
+                    onPressed: _openNotifications,
                     tooltip: lang == 'zh'
                         ? '通知'
-                        : (lang == 'ms'
-                        ? 'Pemberitahuan'
-                        : 'Notifications'),
-                    onPressed: _openNotifications,
+                        : (lang == 'ms' ? 'Pemberitahuan' : 'Notifications'),
                   ),
                   if (unread > 0)
                     Positioned(
-                      right: 8,
-                      top: 8,
+                      right: 4,
+                      top: 4,
                       child: Container(
-                        padding: const EdgeInsets.all(4),
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                         decoration: const BoxDecoration(
-                          color: Colors.red,
-                          shape: BoxShape.circle,
-                        ),
+                            color: Colors.red, shape: BoxShape.circle),
                         constraints: const BoxConstraints(
-                          minWidth: 18,
-                          minHeight: 18,
-                        ),
+                            minWidth: 18, minHeight: 18),
                         child: Text(
-                          unread > 9 ? '9+' : '$unread',
+                          unread > 99 ? '99+' : '$unread',
                           style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                          ),
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold),
                           textAlign: TextAlign.center,
                         ),
                       ),
@@ -411,13 +450,11 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         onRefresh: _load,
         color: _primaryOrange,
         child: ListView(
-          // 👇 弹性物理效果
           physics: const AlwaysScrollableScrollPhysics(
             parent: BouncingScrollPhysics(),
           ),
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
           children: [
-            // --- Profile Card ---
             Card(
               elevation: 2,
               color: Colors.white,
@@ -563,7 +600,6 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
             ),
             const SizedBox(height: 24),
 
-            // --- Account Settings ---
             _buildExpandableGroup(
               title: isZh ? '账户' : (isMs ? 'AKAUN' : 'ACCOUNT'),
               isExpanded: _accountExpanded,
@@ -584,10 +620,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                   title: isZh ? '修改密码' : (isMs ? 'Tukar Kata Laluan' : 'Change Password'),
                   icon: Icons.lock_outline,
                   onTap: () {
-                    // 1. 获取当前登录账号的邮箱
                     final currentEmail = Supabase.instance.client.auth.currentUser?.email ?? '';
-
-                    // 2. 跳转到修改密码页面，开启 requireCurrentPassword 模式
                     Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -614,7 +647,6 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
             ),
             const SizedBox(height: 20),
 
-            // --- Service Settings ---
             _buildExpandableGroup(
               title: isZh ? '服务设置' : (isMs ? 'TETAPAN PERKHIDMATAN' : 'SERVICE SETTINGS'),
               isExpanded: _serviceExpanded,
@@ -654,7 +686,6 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
             ),
             const SizedBox(height: 20),
 
-            // --- Earnings & Reviews ---
             _buildExpandableGroup(
               title: isZh ? '收益与评价' : (isMs ? 'PENDAPATAN & ULASAN' : 'EARNINGS & REVIEWS'),
               isExpanded: _earningsExpanded,
@@ -667,6 +698,32 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(builder: (_) => const EarningsScreen()),
+                    );
+                  },
+                ),
+                _menuItem(
+                  title: isZh ? '提现' : (isMs ? 'Pengeluaran' : 'Cash Out'),
+                  icon: Icons.account_balance_wallet_outlined,
+                  onTap: () async {
+                    final result = await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const CashOutScreen(),
+                      ),
+                    );
+                    if (result == true) {
+                      _load();
+                    }
+                  },
+                ),
+                // 👈 新增的提现记录菜单
+                _menuItem(
+                  title: isZh ? '提现记录' : (isMs ? 'Sejarah Pengeluaran' : 'Withdrawal Receipts'),
+                  icon: Icons.receipt_long,
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const ReceiptScreen()),
                     );
                   },
                 ),
@@ -684,7 +741,6 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
             ),
             const SizedBox(height: 20),
 
-            // --- Support & Legal ---
             _buildExpandableGroup(
               title: isZh ? '支持' : (isMs ? 'SOKONGAN' : 'SUPPORT'),
               isExpanded: _supportExpanded,
@@ -724,7 +780,6 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
             ),
             const SizedBox(height: 20),
 
-            // --- System (直接显示，不折叠) ---
             _menuGroup([
               InkWell(
                 onTap: _logout,
@@ -760,7 +815,6 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
             ]),
             const SizedBox(height: 24),
 
-            // --- Verification Button ---
             if (status.toLowerCase() != 'verified')
               SizedBox(
                 height: 50,
@@ -798,7 +852,6 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     );
   }
 
-  // 自定义手风琴折叠控件
   Widget _buildExpandableGroup({
     required String title,
     required bool isExpanded,

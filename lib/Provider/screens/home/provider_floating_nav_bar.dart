@@ -51,7 +51,6 @@ class _ProviderFloatingNavBarState extends State<ProviderFloatingNavBar> {
             ),
             Positioned(
               bottom: MediaQuery.of(context).size.height - buttonPosition.dy + 8,
-              // 👇 把 left 设为 -90（因为宽度设为 200，一半就是 100，留一点边距），让菜单稍微宽一点
               left: buttonCenterX - 100,
               child: Material(
                 color: Colors.transparent,
@@ -70,7 +69,6 @@ class _ProviderFloatingNavBarState extends State<ProviderFloatingNavBar> {
                     );
                   },
                   child: Container(
-                    // 👇 加宽到 200，文字靠左更自然
                     width: 200,
                     decoration: BoxDecoration(
                       color: Colors.white,
@@ -97,7 +95,6 @@ class _ProviderFloatingNavBarState extends State<ProviderFloatingNavBar> {
                             topRight: Radius.circular(16),
                           ),
                           child: Padding(
-                            // 👇 文字靠左对齐，并增加 padding
                             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                             child: Align(
                               alignment: Alignment.centerLeft,

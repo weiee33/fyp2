@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:fyp2/shared/chat/chat_inbox_screen.dart';
-import 'package:fyp2/shared/chat/chat_service.dart'; // 👈 引入了你的 ChatService
+import 'package:fyp2/shared/chat/chat_service.dart';
 import 'package:fyp2/Provider/screens/notifications/notification_screen.dart';
 import 'package:fyp2/Provider/services/notification_service.dart';
 import 'package:fyp2/Provider/screens/earnings/earnings_screen.dart';
@@ -12,6 +12,7 @@ import 'package:fyp2/Provider/screens/profile/service_areas_screen.dart';
 import 'package:fyp2/Provider/screens/services/my_services_screen.dart';
 import 'package:fyp2/Provider/screens/profile/working_hours_screen.dart';
 import 'package:fyp2/Provider/screens/review/review_screen.dart';
+import 'package:fyp2/Provider/screens/profile/certifications_screen.dart';
 
 class ProviderHomeScreen extends StatefulWidget {
   final Function(int) onNavigateToTab;
@@ -25,13 +26,13 @@ class ProviderHomeScreen extends StatefulWidget {
 class _ProviderHomeScreenState extends State<ProviderHomeScreen> {
   final _client = Supabase.instance.client;
   final _notificationService = NotificationService();
-  final _chatService = ChatService(); // 👈 实例化 ChatService
+  final _chatService = ChatService();
 
   bool _loading = true;
   String? _error;
 
   Map<String, dynamic>? _profile;
-  double _weekEarnings = 0.0;
+  double _totalBalance = 0.0;
   int _pendingCount = 0;
   int _todoTodayCount = 0;
   int _completedToday = 0;
@@ -46,6 +47,30 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen> {
   void initState() {
     super.initState();
     _loadData();
+  }
+
+  Future<double> _fetchAvailableBalance(String providerId) async {
+    final earningsRes = await _client
+        .from('provider_earnings')
+        .select('net_earnings')
+        .eq('provider_id', providerId)
+        .eq('payout_status', 'Completed');
+
+    final earningsList = List<Map<String, dynamic>>.from(earningsRes);
+    final totalEarnings = earningsList.fold<double>(
+        0.0, (sum, row) => sum + ((row['net_earnings'] as num?)?.toDouble() ?? 0.0));
+
+    final withdrawalsRes = await _client
+        .from('provider_withdrawals')
+        .select('amount')
+        .eq('provider_id', providerId)
+        .neq('status', 'Rejected');
+
+    final withdrawalsList = List<Map<String, dynamic>>.from(withdrawalsRes);
+    final totalWithdrawn = withdrawalsList.fold<double>(
+        0.0, (sum, row) => sum + ((row['amount'] as num?)?.toDouble() ?? 0.0));
+
+    return totalEarnings - totalWithdrawn;
   }
 
   Future<void> _loadData() async {
@@ -71,18 +96,8 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen> {
       final providerId = profileRow['provider_id'].toString();
 
       final today = DateTime.now();
-      final startOfWeek = today.subtract(Duration(days: today.weekday - 1));
-      final startOfWeekStr = DateTime(startOfWeek.year, startOfWeek.month, startOfWeek.day).toUtc().toIso8601String();
 
-      final earningsRes = await _client
-          .from('provider_earnings')
-          .select('net_earnings, created_at')
-          .eq('provider_id', providerId)
-          .gte('created_at', startOfWeekStr);
-
-      final earningsList = List<Map<String, dynamic>>.from(earningsRes);
-      _weekEarnings = earningsList.fold(
-          0.0, (sum, row) => sum + ((row['net_earnings'] as num?)?.toDouble() ?? 0.0));
+      _totalBalance = await _fetchAvailableBalance(providerId);
 
       final bookingsRes = await _client
           .from('bookings')
@@ -137,19 +152,16 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen> {
     }
   }
 
-  // 👈 新增：获取真实的聊天未读数总和
   Future<int> _getTotalUnreadChats() async {
     try {
       final inboxList = await _chatService.inbox();
       int totalUnread = 0;
       for (var chat in inboxList) {
-        // 注意：这里假设你的数据中未读数字段名叫 'unread_count'
-        // 如果在你的 Supabase RPC 里叫别的名字（比如 'unread' 或 'total_unread'），请替换这里！
         totalUnread += (chat['unread_count'] as num? ?? 0).toInt();
       }
       return totalUnread;
     } catch (e) {
-      return 0; // 出错时返回 0
+      return 0;
     }
   }
 
@@ -225,7 +237,6 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen> {
           ),
           child: Column(
             children: [
-              // Top Header
               Container(
                 padding: const EdgeInsets.fromLTRB(20, 60, 20, 24),
                 decoration: const BoxDecoration(
@@ -261,7 +272,6 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen> {
                         ),
                         Row(
                           children: [
-                            // ===== Chat 图标 =====
                             FutureBuilder<int>(
                               future: _getTotalUnreadChats(),
                               builder: (context, snapshot) {
@@ -277,12 +287,13 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen> {
                                     ),
                                     if (unreadChat > 0)
                                       Positioned(
-                                        right: -2,
-                                        top: -2,
+                                        right: -6,
+                                        top: -4,
                                         child: Container(
                                           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                                          decoration: const BoxDecoration(
-                                              color: Colors.red, shape: BoxShape.circle),
+                                          decoration: BoxDecoration(
+                                              color: Colors.red,
+                                              borderRadius: BorderRadius.circular(10)),
                                           constraints: const BoxConstraints(
                                               minWidth: 16, minHeight: 16),
                                           child: Text(
@@ -300,8 +311,6 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen> {
                               },
                             ),
                             const SizedBox(width: 16),
-
-                            // ===== Notification 图标 =====
                             FutureBuilder<List<Map<String, dynamic>>>(
                               future: _notificationService.getMyNotifications(),
                               builder: (context, snapshot) {
@@ -319,12 +328,13 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen> {
                                     ),
                                     if (unread > 0)
                                       Positioned(
-                                        right: -2,
-                                        top: -2,
+                                        right: -6,
+                                        top: -4,
                                         child: Container(
                                           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                                          decoration: const BoxDecoration(
-                                              color: Colors.red, shape: BoxShape.circle),
+                                          decoration: BoxDecoration(
+                                              color: Colors.red,
+                                              borderRadius: BorderRadius.circular(10)),
                                           constraints: const BoxConstraints(
                                               minWidth: 16, minHeight: 16),
                                           child: Text(
@@ -409,7 +419,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen> {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'RM ${_weekEarnings.toStringAsFixed(2)}',
+                            'RM ${_totalBalance.toStringAsFixed(2)}',
                             style: const TextStyle(
                               fontSize: 28,
                               fontWeight: FontWeight.bold,
@@ -453,42 +463,35 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen> {
                       );
                     }),
                     const SizedBox(height: 12),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          _quickActionBtn(
-                              Icons.book, 'Bookings', () => widget.onNavigateToTab(1)),
-                          const SizedBox(width: 10),
-                          _quickActionBtn(Icons.attach_money, 'Earnings', () {
-                            Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                    builder: (_) => const EarningsScreen()));
-                          }),
-                          const SizedBox(width: 10),
-                          _quickActionBtn(Icons.work_outline, 'My Services', () {
-                            Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                    builder: (_) => const MyServicesScreen()));
-                          }),
-                          const SizedBox(width: 10),
-                          _quickActionBtn(Icons.access_time_outlined, 'Working Hours', () {
-                            Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                    builder: (_) => const WorkingHoursScreen()));
-                          }),
-                          const SizedBox(width: 10),
-                          _quickActionBtn(Icons.star_outline, 'Reviews', () {
-                            Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                    builder: (_) => const ReviewsScreen()));
-                          }),
-                        ],
-                      ),
+
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final int crossAxisCount = 3;
+                        final double itemWidth = (constraints.maxWidth - (crossAxisCount - 1) * 10) / crossAxisCount;
+
+                        return Wrap(
+                          spacing: 10,
+                          runSpacing: 10,
+                          children: [
+                            _quickActionBtn(Icons.book, 'Bookings', itemWidth, () => widget.onNavigateToTab(1)),
+                            _quickActionBtn(Icons.attach_money, 'Earnings', itemWidth, () {
+                              Navigator.push(context, MaterialPageRoute(builder: (_) => const EarningsScreen()));
+                            }),
+                            _quickActionBtn(Icons.work_outline, 'My Services', itemWidth, () {
+                              Navigator.push(context, MaterialPageRoute(builder: (_) => const MyServicesScreen()));
+                            }),
+                            _quickActionBtn(Icons.access_time_outlined, 'Working Hours', itemWidth, () {
+                              Navigator.push(context, MaterialPageRoute(builder: (_) => const WorkingHoursScreen()));
+                            }),
+                            _quickActionBtn(Icons.workspace_premium_outlined, 'Certificates', itemWidth, () {
+                              Navigator.push(context, MaterialPageRoute(builder: (_) => const CertificationsScreen()));
+                            }),
+                            _quickActionBtn(Icons.star_outline, 'Reviews', itemWidth, () {
+                              Navigator.push(context, MaterialPageRoute(builder: (_) => const ReviewsScreen()));
+                            }),
+                          ],
+                        );
+                      },
                     ),
                     const SizedBox(height: 24),
 
@@ -612,12 +615,12 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen> {
     );
   }
 
-  Widget _quickActionBtn(IconData icon, String label, VoidCallback onTap) {
+  Widget _quickActionBtn(IconData icon, String label, double width, VoidCallback onTap) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
       child: Container(
-        width: 100,
+        width: width,
         padding: const EdgeInsets.symmetric(vertical: 16),
         decoration: BoxDecoration(
           color: Colors.white,
@@ -637,6 +640,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen> {
                 if (label == 'Schedule') displayLabel = '日程';
                 if (label == 'My Services') displayLabel = '我的服务';
                 if (label == 'Working Hours') displayLabel = '工作时间';
+                if (label == 'Certificates') displayLabel = '证书';
                 if (label == 'Reviews') displayLabel = '评价';
               } else if (lang == 'ms') {
                 if (label == 'Bookings') displayLabel = 'Tempahan';
@@ -644,6 +648,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen> {
                 if (label == 'Schedule') displayLabel = 'Jadual';
                 if (label == 'My Services') displayLabel = 'Perkhidmatan Saya';
                 if (label == 'Working Hours') displayLabel = 'Waktu Bekerja';
+                if (label == 'Certificates') displayLabel = 'Sijil';
                 if (label == 'Reviews') displayLabel = 'Ulasan';
               }
               return Text(

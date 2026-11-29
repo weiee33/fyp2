@@ -1,6 +1,7 @@
 import 'package:fyp2/shared/localization/app_language.dart';
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:fyp2/Provider/services/earnings_service.dart';
 
@@ -13,9 +14,14 @@ class EarningsScreen extends StatefulWidget {
 
 class _EarningsScreenState extends State<EarningsScreen> {
   final _service = EarningsService();
+  final _client = Supabase.instance.client;
+
   List<Map<String, dynamic>> _rows = [];
   Map<String, double> _sum = {};
   bool _loading = true;
+
+  // 新增：真实的可用余额
+  double _availableBalance = 0.0;
 
   int _chartView = 0;
 
@@ -34,10 +40,15 @@ class _EarningsScreenState extends State<EarningsScreen> {
     try {
       final rows = await _service.getAllEarnings();
       final sum = _service.summarize(rows);
+
+      // 获取真实的余额（和 Home 页面一模一样的算法）
+      final balance = await _fetchAvailableBalance();
+
       if (!mounted) return;
       setState(() {
         _rows = rows;
         _sum = sum;
+        _availableBalance = balance;
         _loading = false;
       });
     } catch (e) {
@@ -57,6 +68,37 @@ class _EarningsScreenState extends State<EarningsScreen> {
         ),
       );
     }
+  }
+
+  Future<double> _fetchAvailableBalance() async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) return 0.0;
+
+    final profile = await _client
+        .from('provider_profiles')
+        .select('provider_id')
+        .eq('user_id', uid)
+        .maybeSingle();
+    if (profile == null) return 0.0;
+    final providerId = profile['provider_id'].toString();
+
+    final earningsRes = await _client
+        .from('provider_earnings')
+        .select('net_earnings')
+        .eq('provider_id', providerId)
+        .eq('payout_status', 'Completed');
+    final totalEarnings = earningsRes.fold<double>(
+        0.0, (sum, row) => sum + ((row['net_earnings'] as num?)?.toDouble() ?? 0.0));
+
+    final withdrawalsRes = await _client
+        .from('provider_withdrawals')
+        .select('amount')
+        .eq('provider_id', providerId)
+        .neq('status', 'Rejected');
+    final totalWithdrawn = withdrawalsRes.fold<double>(
+        0.0, (sum, row) => sum + ((row['amount'] as num?)?.toDouble() ?? 0.0));
+
+    return totalEarnings - totalWithdrawn;
   }
 
   DateTime? _parseDate(Map<String, dynamic> row) {
@@ -151,7 +193,6 @@ class _EarningsScreenState extends State<EarningsScreen> {
 
     final today = _sum['today'] ?? 0;
     final week = _sum['week'] ?? 0;
-    final month = _sum['month'] ?? 0;
     final pending = _sum['pending'] ?? 0;
 
     List<double> chartValues;
@@ -184,35 +225,31 @@ class _EarningsScreenState extends State<EarningsScreen> {
 
     return Scaffold(
       backgroundColor: _bgWhite,
-      // 👇 AppBar 修改为橙色背景，白色文字，并去掉了 action 按钮
       appBar: AppBar(
         title: Text(
           lang == 'zh' ? '收益' : (lang == 'ms' ? 'Pendapatan' : 'Earnings'),
           style: const TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 18,
-            color: Colors.white, // 👈 强制标题为白色
+            color: Colors.white,
           ),
         ),
-        backgroundColor: _primaryOrange, // 👈 修改为橙色背景
-        foregroundColor: Colors.white,  // 👈 箭头和图标改为白色
+        backgroundColor: _primaryOrange,
+        foregroundColor: Colors.white,
         elevation: 0,
         automaticallyImplyLeading: true,
-        // 👈 删除了 actions 里面的 IconButton
       ),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _load,
           color: _primaryOrange,
           child: ListView(
-            // 👇 添加了 BouncingScrollPhysics 实现拉到底部的弹性效果
             physics: const AlwaysScrollableScrollPhysics(
               parent: BouncingScrollPhysics(),
             ),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             children: [
-              const SizedBox(height: 8), // 稍微加一点间距
-              // ===== Hero Card =====
+              const SizedBox(height: 8),
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
@@ -254,8 +291,9 @@ class _EarningsScreenState extends State<EarningsScreen> {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
+                        // 👈 替换为真实的可用余额 _availableBalance
                         Text(
-                          "RM${month.toStringAsFixed(2)}",
+                          "RM${_availableBalance.toStringAsFixed(2)}",
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 32,
@@ -275,8 +313,8 @@ class _EarningsScreenState extends State<EarningsScreen> {
                             ),
                             child: Text(
                               lang == 'zh'
-                                  ? '本月'
-                                  : (lang == 'ms' ? 'Bulan Ini' : 'This Month'),
+                                  ? '总计'
+                                  : (lang == 'ms' ? 'Jumlah' : 'Total'),
                               style: const TextStyle(
                                   color: Colors.white, fontSize: 10),
                             ),
@@ -325,7 +363,6 @@ class _EarningsScreenState extends State<EarningsScreen> {
 
               const SizedBox(height: 24),
 
-              // ===== Chart Card =====
               Container(
                 decoration: BoxDecoration(
                   color: Colors.white,
@@ -487,7 +524,6 @@ class _EarningsScreenState extends State<EarningsScreen> {
 
               const SizedBox(height: 24),
 
-              // ===== Recent Transactions =====
               Text(
                 lang == 'zh'
                     ? '最近交易'
