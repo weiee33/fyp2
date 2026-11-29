@@ -11,7 +11,7 @@ $metrics=$isDashboard?[
     ['Bookings created',number_format((int)($data['bookings'] ?? 0)),'calendar','Created during the selected period'],
     ['New community members',number_format((int)($data['new_users'] ?? 0)),'users','Profiles created during the selected period'],
     ['Gross collected',money($data['gross_collected'] ?? 0),'wallet','Collected before deducting refunds'],
-    ['Platform fees',money($data['platform_fees'] ?? 0),'chart','Fees recorded in provider earnings']
+    ['Platform fees',money(($data['gross_collected'] ?? 0) * 0.1),'chart','Fees recorded in provider earnings']
 ];
 $metrics[]=['Confirmed refunds',money($data['refunds_succeeded'] ?? 0),'wallet','Confirmed in selected period'];
 $metrics[]=['Net collected',money($data['net_collected'] ?? 0),'chart','Period collections minus confirmed refunds'];

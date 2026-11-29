@@ -8,8 +8,8 @@ $formRecovery = []; $recoverResource = false;
 $error = null; $admin = null; $data = []; $detail = null; $factors = [];
 $page = is_string($_GET['page'] ?? null) ? $_GET['page'] : 'dashboard';
 $publicPages = ['login','signup','verify-email','forgot','callback'];
-$resources = ['users','providers','categories','bookings','reviews','disputes','refunds','audit'];
-$titles = ['dashboard'=>'Overview','users'=>'User management','providers'=>'Provider verification','categories'=>'Service categories','bookings'=>'Bookings & orders','reviews'=>'Review moderation','disputes'=>'Disputes','refunds'=>'Refund requests','analytics'=>'Analytics & reports','audit'=>'Audit trail','login'=>'Welcome back','signup'=>'Activate admin account','mfa'=>'Verify your identity','forgot'=>'Reset your password','reset'=>'Choose a new password','callback'=>'Account verification','document'=>'Credential document'];
+$resources = ['users','providers','categories','bookings','reviews','disputes','refunds','audit','payouts', 'cashouts'];
+$titles = ['dashboard'=>'Overview','users'=>'User management','providers'=>'Provider verification','categories'=>'Service categories','bookings'=>'Bookings & orders','reviews'=>'Review moderation','disputes'=>'Disputes','refunds'=>'Refund requests','analytics'=>'Analytics & reports','audit'=>'Audit trail','login'=>'Welcome back','signup'=>'Activate admin account','mfa'=>'Verify your identity','forgot'=>'Reset your password','reset'=>'Choose a new password','callback'=>'Account verification','document'=>'Credential document','payouts'=>'Provider Payouts & Cashouts', 'cashouts'=>'Provider Cashouts'];
 $redirect = static function(string $destination): never { header('Location: ' . $destination, true, 303); exit; };
 $titles['support-photo'] = 'Support photo';
 $titles['verify-email'] = 'Verify your email';
@@ -58,7 +58,21 @@ try {
             $_SESSION['flash']=$result['message'];
             $redirect(url('refunds',['id'=>$_POST['record_id']]));
         }
-        $mutations = ['user_status','provider_verify','certificate_verify','category_save','category_delete','booking_status','review_moderate','dispute_open','dispute_resolve','provider_support_reply','refund_request'];
+        $mutations = ['user_status','provider_verify','certificate_verify','category_save','category_delete','booking_status','review_moderate','dispute_open','dispute_resolve','provider_support_reply','refund_request','payout_approve', 'cashout_approve', 'cashout_reject'];
+        
+        if ($action === 'cashout_approve' || $action === 'cashout_reject') {
+            $id = trim((string)($_POST['record_id'] ?? ''));
+            $reason = trim((string)($_POST['reason'] ?? ''));
+            if ($action === 'cashout_reject' && mb_strlen($reason) < 5) {
+                throw new ApiException(400, 'Please provide a valid reason for rejection.');
+            }
+            $newStatus = $action === 'cashout_approve' ? 'Completed' : 'Rejected';
+            $payload = [ 'status' => $newStatus, 'processed_at' => date('c') ];
+            $api->request('PATCH', '/rest/v1/provider_withdrawals?id=eq.'.$id, $payload, $_SESSION['auth']['access_token']);
+            $_SESSION['flash'] = "Cashout request has been marked as $newStatus.";
+            $redirect(url('payouts'));
+        }
+
         if (!in_array($action, $mutations, true)) { throw new ApiException(400,'Unknown action.'); }
         $recoverResource = in_array($page,$resources,true) && (!empty($_GET['id']) || ($page==='categories' && isset($_GET['new'])));
         $id = trim((string)($_POST['record_id'] ?? ''));
@@ -131,6 +145,18 @@ try {
             $data=$api->rpc('admin_analytics',['date_from'=>$from,'date_to'=>$to,'category_filter'=>$category===''?null:Security::uuid($category),'region_filter'=>$region===''?null:$region,'provider_filter'=>$provider===''?null:Security::uuid($provider)]);
         } elseif (in_array($page,$resources,true)) {
             [$data,$detail,$categoryChoices]=Workspace::resource($api,$page,$_GET);
+            
+            // ▼▼▼ 新增：为了 Payouts 弹窗获取数据 ▼▼▼
+            if ($page === 'payouts' && !empty($_GET['id'])) {
+                $detail = null;
+                foreach (($data['cashouts'] ?? []) as $c) {
+                    if ($c['id'] === $_GET['id']) {
+                        $detail = $c;
+                        break;
+                    }
+                }
+            }
+            // ▲▲▲ 新增结束 ▲▲▲
         }
         if (isset($_GET['export'])) {
             if (!in_array($page,['analytics','bookings'],true)) { throw new ApiException(400,'Export is unavailable for this page.'); }
@@ -201,9 +227,8 @@ try {
 } catch (Throwable $exception) {
     http_response_code(500);
     $reference=bin2hex(random_bytes(4));
-    // Keep the reference useful without logging submitted passwords or tokens.
     error_log('Admin error '.$reference.' '.get_class($exception).' '.basename($exception->getFile()).':'.$exception->getLine());
-    $error=isset($config) ? 'Something went wrong. Please retry. Reference: '.$reference : $exception->getMessage();
+    $error=isset($config) ? $exception->getMessage().' (Ref: '.$reference.')' : $exception->getMessage();
 }
 $flash=$_SESSION['flash'] ?? null; unset($_SESSION['flash']);
 require dirname(__DIR__).'/views/layout.php';

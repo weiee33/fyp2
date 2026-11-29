@@ -41,7 +41,19 @@ function viewSafeLink(mixed $value, string $label = 'Open document'): void {
     else { ?><span class="muted">No document supplied</span><?php }
 }
 $authPage = in_array($page, ['login','signup','verify-email','forgot','reset','callback','mfa'], true);
-$navigation = ['dashboard'=>['Overview','grid'],'users'=>['Users','users'],'providers'=>['Providers','shield'],'categories'=>['Service categories','layers'],'bookings'=>['Bookings & orders','calendar'],'reviews'=>['Reviews','star'],'disputes'=>['Disputes','alert'],'refunds'=>['Refund requests','wallet'],'analytics'=>['Analytics & reports','chart'],'audit'=>['Audit trail','history']];
+$navigation = [
+    'dashboard'=>['Overview','grid'],
+    'users'=>['Users','users'],
+    'providers'=>['Providers','shield'],
+    'categories'=>['Service categories','layers'],
+    'bookings'=>['Bookings & orders','calendar'],
+    'reviews'=>['Reviews','star'],
+    'disputes'=>['Disputes','alert'],
+    'refunds'=>['Refund requests','wallet'],
+    'payouts'=>['Payout Management','wallet'],
+    'analytics'=>['Analytics & reports','chart'],
+    'audit'=>['Audit trail','history']
+];
 if (($admin['role_level'] ?? '') !== 'super_admin') { unset($navigation['audit']); }
 else { $navigation['team']=['Admin team','users']; }
 $navigation['disputes'][0]='Support & disputes';
