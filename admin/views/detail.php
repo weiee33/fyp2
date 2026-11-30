@@ -23,21 +23,91 @@ $detailHeading=$page==='categories'?($record?'Edit category':'New category'):($p
 <?php elseif($page==='categories'): ?>
     <?php
         $presetIcons = [
-            '' => 'None (no icon)',
-            'Icons.build_outlined' => '🔧 General Repair & Maintenance',
-            'Icons.ac_unit' => '❄️ Air-Conditioning & Cooling',
-            'Icons.bolt' => '⚡ Electrical & Wiring',
-            'Icons.water_drop_outlined' => '🚰 Plumbing & Water',
-            'Icons.cleaning_services_outlined' => '🧹 Home Cleaning',
-            'Icons.format_paint_outlined' => '🎨 Painting & Renovation',
-            'Icons.local_shipping_outlined' => '🚚 Moving & Delivery',
-            'Icons.grass' => '🌿 Gardening & Landscaping',
-            'Icons.pest_control_outlined' => '🛡️ Pest Control & Security',
-            'Icons.chat_bubble_outline' => '💬 General Consultation / Support',
+            'Icons.plumbing' => '🚰 Plumbing',
+            'Icons.water_heater' => '🔥 Water Heater',
+            'Icons.electrical_services' => '⚡ Electrical',
+            'Icons.lightbulb_outline' => '💡 Lighting',
+            'Icons.smart_toy_outlined' => '🏠 Smart Home',
+            'Icons.ac_unit' => '❄️ Air-Conditioning',
+            'Icons.cleaning_services' => '🧹 Home Cleaning',
+            'Icons.window_outlined' => '🪟 Window Cleaning',
+            'Icons.handyman' => '🔧 Handyman',
+            'Icons.home_repair_service' => '🛠️ Home Repair',
+            'Icons.format_paint' => '🎨 Painting',
+            'Icons.foundation' => '🧱 Renovation',
+            'Icons.carpenter' => '🪚 Carpentry',
+            'Icons.pest_control' => '🐜 Pest Control',
+            'Icons.grass' => '🌿 Gardening',
+            'Icons.local_shipping' => '🚚 Moving',
+            'Icons.inventory_2_outlined' => '📦 Delivery',
+            'Icons.kitchen' => '🧊 Appliance Repair',
+            'Icons.roofing' => '🏚️ Roofing',
+            'Icons.water_damage' => '💧 Waterproofing',
+            'Icons.security' => '📹 Security',
+            'Icons.lock_outline' => '🔐 Locksmith',
+            'Icons.local_laundry_service' => '🧺 Laundry',
+            'Icons.pets' => '🐾 Pet Care',
+            'Icons.directions_car' => '🚗 Car Wash',
+            'Icons.computer' => '💻 IT Support',
+            'Icons.chat_bubble_outline' => '💬 Consultation',
         ];
-        $currentIcon = (string)($record['icon_url'] ?? '');
+        $currentIcon = isset($_GET['clear_icon']) ? '' : (string)($record['icon_url'] ?? '');
+        $currentIconLabel = $presetIcons[$currentIcon] ?? $currentIcon;
     ?>
-    <form method="post" action="<?= e($detailAction) ?>" class="category-form"><?= viewFields('category_save',$recordId,$version) ?><div class="form-grid"><div><label for="category-name">Category name <span class="required">*</span></label><input id="category-name" name="name" required minlength="2" maxlength="100" value="<?= e($record['category_name'] ?? '') ?>" placeholder="e.g. Air-conditioning"></div><div><label for="category-parent">Parent category</label><select id="category-parent" name="parent_id"><option value="">None · top-level category</option><?php foreach(($categoryChoices ?? []) as $choice): if(($choice['category_id'] ?? '')===$recordId) continue; ?><option value="<?= e($choice['category_id']) ?>" <?= ($record['parent_category_id'] ?? '')===$choice['category_id']?'selected':'' ?>><?= e($choice['category_name']) ?><?= !$choice['is_active']?' (inactive)':'' ?></option><?php endforeach; ?></select><p class="field-note">Choose a parent to create a subcategory.</p></div><div class="span-two"><label for="category-description">Description</label><textarea id="category-description" name="description" rows="3" maxlength="500" placeholder="Describe the services customers can find in this category."><?= e($record['description'] ?? '') ?></textarea></div><div><label for="category-status">Status</label><select id="category-status" name="active"><option value="true" <?= ($record['is_active'] ?? true)?'selected':'' ?>>Active</option><option value="false" <?= !($record['is_active'] ?? true)?'selected':'' ?>>Inactive</option></select></div><div><label for="category-order">Display order</label><input type="number" id="category-order" name="display_order" value="<?= e($record['display_order'] ?? 0) ?>" min="0" max="9999" step="1" required><p class="field-note">Lower numbers appear first.</p></div><div class="span-two"><label for="category-icon-option">Category icon</label><select id="category-icon-option" name="icon_option"><?php foreach($presetIcons as $val => $label): ?><option value="<?= e($val) ?>" <?= $currentIcon === $val ? 'selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?></select><p class="field-note">Select an icon to display for this category in the mobile app.</p></div></div><div class="form-actions"><button class="button button-primary"><?= $record?'Save category':'Create category' ?></button><a class="button button-secondary" href="<?= e($closeUrl) ?>" data-close-record>Cancel</a></div></form>
+    <form method="post" action="<?= e($detailAction) ?>" class="category-form">
+        <?= viewFields('category_save',$recordId,$version) ?>
+        <div class="form-grid">
+            <div class="span-two">
+                <label for="category-name">Category name <span class="required">*</span></label>
+                <input id="category-name" name="name" required minlength="2" maxlength="100" value="<?= e($record['category_name'] ?? '') ?>" placeholder="e.g. Air-conditioning">
+            </div>
+            <div class="span-two">
+                <label for="category-description">Description</label>
+                <textarea id="category-description" name="description" rows="3" maxlength="500" placeholder="Describe the services customers can find in this category."><?= e($record['description'] ?? '') ?></textarea>
+            </div>
+            <div>
+                <label for="category-status">Status</label>
+                <select id="category-status" name="active">
+                    <option value="true" <?= ($record['is_active'] ?? true)?'selected':'' ?>>Active</option>
+                    <option value="false" <?= !($record['is_active'] ?? true)?'selected':'' ?>>Inactive</option>
+                </select>
+            </div>
+            <div>
+                <label for="category-order">Display order</label>
+                <input type="number" id="category-order" name="display_order" value="<?= e($record['display_order'] ?? 0) ?>" min="0" max="9999" step="1" required>
+                <p class="field-note">Lower numbers appear first.</p>
+            </div>
+            <div class="span-two">
+                <label for="category-icon-input">Category icon</label>
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <input
+                        type="text"
+                        id="category-icon-input"
+                        name="icon_option"
+                        list="category-icon-datalist"
+                        autocomplete="off"
+                        value="<?= e($currentIconLabel) ?>"
+                        placeholder="Select or type to search (e.g. Plumbing, Clean, AC)..."
+                        style="flex: 1;"
+                    >
+                    <?php if ($currentIconLabel !== ''): ?>
+                        <a class="button button-secondary button-small" href="<?= e(url('categories', LocalLife\Workspace::filters($_GET) + ($recordId ? ['id' => $recordId, 'clear_icon' => '1'] : ['new' => '1']))) ?>">Clear</a>
+                    <?php endif; ?>
+                </div>
+                <datalist id="category-icon-datalist">
+                    <option value="None (no icon)"></option>
+                    <?php foreach($presetIcons as $val => $label): ?>
+                        <option value="<?= e($label) ?>"></option>
+                    <?php endforeach; ?>
+                </datalist>
+                <p class="field-note">Delete text (Ctrl+A, Backspace) or click Clear to view all icons, or type to filter.</p>
+            </div>
+        </div>
+        <div class="form-actions">
+            <button class="button button-primary"><?= $record?'Save category':'Create category' ?></button>
+            <a class="button button-secondary" href="<?= e($closeUrl) ?>" data-close-record>Cancel</a>
+        </div>
+    </form>
     <?php if($record): ?><div class="danger-zone"><div><h3>Delete category</h3><p>Categories with services or subcategories must be deactivated to preserve history.</p></div><form method="post" action="<?= e($detailAction) ?>"><?= viewFields('category_delete',$recordId,$version) ?><button class="button button-danger">Delete category</button></form></div><?php endif; ?>
 <?php elseif($page==='bookings'): ?>
     <div class="booking-summary"><div><?= badge($record['status'] ?? $record['booking_status']) ?><h3><?= e($record['service_name']) ?></h3><p><?= e($record['customer_name']) ?> <span class="muted">with</span> <?= e($record['provider_name']) ?></p></div><div class="booking-amount"><span>Total amount</span><strong><?= e(money($record['total_amount'])) ?></strong></div></div>

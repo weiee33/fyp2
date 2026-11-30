@@ -82,25 +82,59 @@ try {
         $version = $_POST['version'] ?? null;
         if ($version === '') { $version = null; }
         if ($version !== null && (!is_string($version) || !preg_match('/^[a-f0-9]{32}$/', $version))) { throw new ApiException(400,'Invalid record version.'); }
-        $payload = array_intersect_key($_POST, array_flip(['reason','active','status','verified','name','description','color','parent_id','display_order','decision','subject','amount']));
+        $payload = array_intersect_key($_POST, array_flip(['reason','active','status','verified','name','description','color','display_order','decision','subject','amount']));
         foreach ($payload as $value) { if (!is_string($value)) { throw new ApiException(400,'Invalid form data.'); } }
         if ($action === 'category_save') {
-            $allowedIcons = [
-                'Icons.cleaning_services', 'Icons.plumbing', 'Icons.electrical_services',
-                'Icons.ac_unit', 'Icons.handyman', 'Icons.format_paint',
-                'Icons.carpenter', 'Icons.pest_control', 'Icons.grass',
-                'Icons.local_shipping', 'Icons.security', 'Icons.home_repair_service',
-                'Icons.kitchen', 'Icons.water_damage', 'Icons.roofing',
-                'Icons.local_laundry_service', 'Icons.child_care', 'Icons.pets',
-                'Icons.directions_car', 'Icons.computer', 'Icons.build',
-                'Icons.miscellaneous_services',
+            $categoryName = trim((string)($_POST['name'] ?? ''));
+            if (mb_strlen($categoryName) < 2 || mb_strlen($categoryName) > 100) {
+                throw new ApiException(400, 'Category name must be between 2 and 100 characters.');
+            }
+            $payload['name'] = $categoryName;
+
+            $iconMap = [
+                '🚰 Plumbing' => 'Icons.plumbing',
+                '🔥 Water Heater' => 'Icons.water_heater',
+                '⚡ Electrical' => 'Icons.electrical_services',
+                '💡 Lighting' => 'Icons.lightbulb_outline',
+                '🏠 Smart Home' => 'Icons.smart_toy_outlined',
+                '❄️ Air-Conditioning' => 'Icons.ac_unit',
+                '🧹 Home Cleaning' => 'Icons.cleaning_services',
+                '🪟 Window Cleaning' => 'Icons.window_outlined',
+                '🔧 Handyman' => 'Icons.handyman',
+                '🛠️ Home Repair' => 'Icons.home_repair_service',
+                '🎨 Painting' => 'Icons.format_paint',
+                '🧱 Renovation' => 'Icons.foundation',
+                '🪚 Carpentry' => 'Icons.carpenter',
+                '🐜 Pest Control' => 'Icons.pest_control',
+                '🌿 Gardening' => 'Icons.grass',
+                '🚚 Moving' => 'Icons.local_shipping',
+                '📦 Delivery' => 'Icons.inventory_2_outlined',
+                '🧊 Appliance Repair' => 'Icons.kitchen',
+                '🏚️ Roofing' => 'Icons.roofing',
+                '💧 Waterproofing' => 'Icons.water_damage',
+                '📹 Security' => 'Icons.security',
+                '🔐 Locksmith' => 'Icons.lock_outline',
+                '🧺 Laundry' => 'Icons.local_laundry_service',
+                '🐾 Pet Care' => 'Icons.pets',
+                '🚗 Car Wash' => 'Icons.directions_car',
+                '💻 IT Support' => 'Icons.computer',
+                '💬 Consultation' => 'Icons.chat_bubble_outline',
             ];
             $iconOption = trim((string)($_POST['icon_option'] ?? ''));
-            if ($iconOption !== '' && !in_array($iconOption, $allowedIcons, true)) {
+
+            if ($iconOption === '' || $iconOption === 'None (no icon)') {
+                $resolvedIcon = '';
+            } elseif (isset($iconMap[$iconOption])) {
+                $resolvedIcon = $iconMap[$iconOption];
+            } elseif (in_array($iconOption, $iconMap, true)) {
+                $resolvedIcon = $iconOption;
+            } else {
                 throw new ApiException(400, 'Choose a valid category icon.');
             }
+
             $payload['color'] = '#ea580c';
-            $payload['icon_url'] = $iconOption;
+            $payload['icon_url'] = $resolvedIcon;
+            $payload['parent_id'] = null;
         }
         $result = $action==='provider_support_reply'
             ? $api->rpc('admin_reply_provider_ticket',['record_id'=>Security::uuid($id),'expected_version'=>$version,'payload'=>$payload])
@@ -148,6 +182,25 @@ try {
             $category=trim((string)($_GET['category_id'] ?? '')); $provider=trim((string)($_GET['provider_id'] ?? '')); $region=trim((string)($_GET['region'] ?? ''));
             if(mb_strlen($region)>100) { throw new ApiException(400,'Choose a valid region.'); }
             $data=$api->rpc('admin_analytics',['date_from'=>$from,'date_to'=>$to,'category_filter'=>$category===''?null:Security::uuid($category),'region_filter'=>$region===''?null:$region,'provider_filter'=>$provider===''?null:Security::uuid($provider)]);
+
+            $withdrawalsTotal = 0.0;
+            try {
+                $withdrawalQuery = '/rest/v1/provider_withdrawals?select=amount,status,created_at&status=ilike.completed'
+                    . '&created_at=gte.' . rawurlencode($from . 'T00:00:00+08:00')
+                    . '&created_at=lte.' . rawurlencode($to . 'T23:59:59.999+08:00');
+                if ($provider !== '') {
+                    $withdrawalQuery .= '&provider_id=eq.' . rawurlencode(Security::uuid($provider));
+                }
+                $withdrawals = $api->request('GET', $withdrawalQuery, [], $_SESSION['auth']['access_token']);
+                if (is_array($withdrawals)) {
+                    foreach ($withdrawals as $w) {
+                        $withdrawalsTotal += (float)($w['amount'] ?? 0);
+                    }
+                }
+            } catch (Throwable $e) {
+                error_log('Withdrawals query error: ' . $e->getMessage());
+            }
+            $data['withdrawals_total'] = $withdrawalsTotal;
         } elseif (in_array($page,$resources,true)) {
             [$data,$detail,$categoryChoices]=Workspace::resource($api,$page,$_GET);
             
