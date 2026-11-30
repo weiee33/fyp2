@@ -82,18 +82,39 @@ try {
         $version = $_POST['version'] ?? null;
         if ($version === '') { $version = null; }
         if ($version !== null && (!is_string($version) || !preg_match('/^[a-f0-9]{32}$/', $version))) { throw new ApiException(400,'Invalid record version.'); }
-        $payload = array_intersect_key($_POST, array_flip(['reason','active','status','verified','name','description','color','parent_id','display_order','decision','subject','amount']));
+        $payload = array_intersect_key($_POST, array_flip(['reason','active','status','verified','name','description','color','display_order','decision','subject','amount']));
         foreach ($payload as $value) { if (!is_string($value)) { throw new ApiException(400,'Invalid form data.'); } }
         if ($action === 'category_save') {
+            $categoryName = trim((string)($_POST['name'] ?? ''));
+            if (mb_strlen($categoryName) < 2 || mb_strlen($categoryName) > 100) {
+                throw new ApiException(400, 'Category name must be between 2 and 100 characters.');
+            }
+            $existing = $api->rpc('admin_list', [
+                'resource' => 'categories',
+                'search' => $categoryName,
+                'status_filter' => '',
+                'page_number' => 1,
+            ]);
+            foreach (($existing['items'] ?? []) as $item) {
+                $sameName = mb_strtolower(trim((string)($item['category_name'] ?? ''))) === mb_strtolower($categoryName);
+                $isOtherRecord = ($id === '' || ($item['category_id'] ?? '') !== $id);
+                if ($sameName && $isOtherRecord) {
+                    throw new ApiException(400, 'A category with this name already exists. Please choose a different name.');
+                }
+            }
+            $payload['name'] = $categoryName;
+
             $allowedIcons = [
-                'Icons.cleaning_services', 'Icons.plumbing', 'Icons.electrical_services',
-                'Icons.ac_unit', 'Icons.handyman', 'Icons.format_paint',
-                'Icons.carpenter', 'Icons.pest_control', 'Icons.grass',
-                'Icons.local_shipping', 'Icons.security', 'Icons.home_repair_service',
-                'Icons.kitchen', 'Icons.water_damage', 'Icons.roofing',
-                'Icons.local_laundry_service', 'Icons.child_care', 'Icons.pets',
-                'Icons.directions_car', 'Icons.computer', 'Icons.build',
-                'Icons.miscellaneous_services',
+                'Icons.build_outlined',
+                'Icons.ac_unit',
+                'Icons.bolt',
+                'Icons.water_drop_outlined',
+                'Icons.cleaning_services_outlined',
+                'Icons.format_paint_outlined',
+                'Icons.local_shipping_outlined',
+                'Icons.grass',
+                'Icons.pest_control_outlined',
+                'Icons.chat_bubble_outline',
             ];
             $iconOption = trim((string)($_POST['icon_option'] ?? ''));
             if ($iconOption !== '' && !in_array($iconOption, $allowedIcons, true)) {
@@ -101,6 +122,7 @@ try {
             }
             $payload['color'] = '#ea580c';
             $payload['icon_url'] = $iconOption;
+            $payload['parent_id'] = null;
         }
         $result = $action==='provider_support_reply'
             ? $api->rpc('admin_reply_provider_ticket',['record_id'=>Security::uuid($id),'expected_version'=>$version,'payload'=>$payload])
@@ -148,6 +170,25 @@ try {
             $category=trim((string)($_GET['category_id'] ?? '')); $provider=trim((string)($_GET['provider_id'] ?? '')); $region=trim((string)($_GET['region'] ?? ''));
             if(mb_strlen($region)>100) { throw new ApiException(400,'Choose a valid region.'); }
             $data=$api->rpc('admin_analytics',['date_from'=>$from,'date_to'=>$to,'category_filter'=>$category===''?null:Security::uuid($category),'region_filter'=>$region===''?null:$region,'provider_filter'=>$provider===''?null:Security::uuid($provider)]);
+
+            $withdrawalsTotal = 0.0;
+            try {
+                $withdrawalQuery = '/rest/v1/provider_withdrawals?select=amount&status=eq.Completed'
+                    . '&created_at=gte.' . rawurlencode($from . 'T00:00:00Z')
+                    . '&created_at=lte.' . rawurlencode($to . 'T23:59:59.999Z');
+                if ($provider !== '') {
+                    $withdrawalQuery .= '&provider_id=eq.' . rawurlencode(Security::uuid($provider));
+                }
+                $withdrawals = $api->request('GET', $withdrawalQuery, [], $_SESSION['auth']['access_token']);
+                if (is_array($withdrawals)) {
+                    foreach ($withdrawals as $w) {
+                        $withdrawalsTotal += (float)($w['amount'] ?? 0);
+                    }
+                }
+            } catch (Throwable) {
+                $withdrawalsTotal = 0.0;
+            }
+            $data['withdrawals_total'] = $withdrawalsTotal;
         } elseif (in_array($page,$resources,true)) {
             [$data,$detail,$categoryChoices]=Workspace::resource($api,$page,$_GET);
             
