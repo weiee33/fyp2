@@ -1,6 +1,8 @@
 import 'package:fyp2/shared/localization/app_language.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:intl/intl.dart';
+
 import '../../services/booking_service.dart';
 import '../../../Customer/services/customer_transaction_service.dart'
     show bookingError;
@@ -21,16 +23,13 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
   bool _acting = false;
   String? _error;
 
-  // 临时存储查到的客户名字和电话
   String _customerName = '-';
   String _customerPhone = '-';
 
-  // 🎨 Unified Theme Colors
   static const _primaryOrange = Color(0xFFFF6B00);
   static const _lightOrange = Color(0xFFFFF7ED);
   static const _borderOrange = Color(0xFFFFE0CC);
 
-  // 🧱 Unified button geometry
   static const _btnRadius = 12.0;
   static const _btnHeight = 48.0;
 
@@ -223,8 +222,6 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     }
   }
 
-  // ========== Shared button styles ==========
-
   ButtonStyle _primaryBtnStyle() => ElevatedButton.styleFrom(
     backgroundColor: _primaryOrange,
     foregroundColor: Colors.white,
@@ -254,10 +251,9 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     ),
   );
 
-  // 支持可选 Icon
   Widget _actionButton({
     required String label,
-    IconData? icon, // 改成可选参数
+    IconData? icon,
     required VoidCallback? onPressed,
     bool outlined = false,
   }) {
@@ -284,8 +280,11 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     );
   }
 
-  // ========== Pop-up Box 弹窗 ==========
-  void _showAppDialog({required String title, required String message, required bool isError}) {
+  void _showAppDialog({
+    required String title,
+    required String message,
+    required bool isError,
+  }) {
     showDialog(
       context: context,
       builder: (ctx) {
@@ -314,13 +313,20 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                 const SizedBox(height: 16),
                 Text(
                   title,
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
                 Text(
                   message,
-                  style: TextStyle(fontSize: 14, color: Colors.grey.shade700, height: 1.4),
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: Colors.grey.shade700,
+                    height: 1.4,
+                  ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 24),
@@ -332,11 +338,16 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _primaryOrange,
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                     child: Text(
                       lang == 'zh' ? '知道了' : (lang == 'ms' ? 'OK' : 'OK'),
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                      ),
                     ),
                   ),
                 ),
@@ -360,7 +371,6 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     );
   }
 
-  // ========== Status Badge ==========
   Color _statusColor(String? status) {
     switch (status) {
       case 'Pending':
@@ -397,6 +407,16 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     );
   }
 
+  String _formatDateTime(String? dateStr, String? timeStr) {
+    if (dateStr == null || timeStr == null) return '-';
+    try {
+      final dt = DateTime.parse('${dateStr}T$timeStr');
+      return DateFormat('MMM d, yyyy h:mm a').format(dt);
+    } catch (_) {
+      return '$dateStr $timeStr';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     AppLanguage.watch(context);
@@ -405,7 +425,6 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
       appBar: AppBar(
         title: Text(
           tr('Booking Detail'),
-          // 👇 强制指定白色
           style: const TextStyle(
             fontWeight: FontWeight.w600,
             color: Colors.white,
@@ -430,7 +449,6 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
         onRefresh: _load,
         color: _primaryOrange,
         child: ListView(
-          // 👇 添加了 BouncingScrollPhysics 实现拉到底部的弹性效果
           physics: const AlwaysScrollableScrollPhysics(
             parent: BouncingScrollPhysics(),
           ),
@@ -466,7 +484,6 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                 ),
               ),
 
-            // ===== Info Card =====
             Card(
               elevation: 1,
               color: Colors.white,
@@ -480,8 +497,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
-                      mainAxisAlignment:
-                      MainAxisAlignment.spaceBetween,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
                           tr('Booking Info'),
@@ -503,20 +519,17 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                     ),
                     _row(
                       'Date',
-                      '${_b!['booking_date']} ${_b!['scheduled_time']}',
+                      _formatDateTime(
+                        _b!['booking_date']?.toString(),
+                        _b!['scheduled_time']?.toString(),
+                      ),
                     ),
-                    _row(
-                      'Address',
-                      _b!['customer_address'] ?? '-',
-                    ),
+                    _row('Address', _b!['customer_address'] ?? '-'),
                     _row(
                       'Payment',
                       tr("RM{0} · {1}", [
                         _b!['total_amount'],
-                        tr(
-                          _b!['payment_status']?.toString() ??
-                              'Not paid',
-                        ),
+                        tr(_b!['payment_status']?.toString() ?? 'Not paid'),
                       ]),
                     ),
                   ],
@@ -524,7 +537,6 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
               ),
             ),
 
-            // ===== Payment Pending Notice =====
             if (_b!['booking_status'] == 'Confirmed' &&
                 _b!['payment_status'] != 'Success')
               Container(
@@ -559,7 +571,6 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                 ),
               ),
 
-            // ===== Special Instructions =====
             if (_b!['special_instructions'] != null)
               Container(
                 margin: const EdgeInsets.only(top: 12),
@@ -580,8 +591,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(
-                        crossAxisAlignment:
-                        CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             tr('Special Instructions'),
@@ -609,28 +619,23 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
 
             const SizedBox(height: 24),
 
-            // ===== Action Buttons =====
             if (_acting)
               const Center(
                 child: Padding(
                   padding: EdgeInsets.all(12),
-                  child: CircularProgressIndicator(
-                    color: _primaryOrange,
-                  ),
+                  child: CircularProgressIndicator(color: _primaryOrange),
                 ),
               )
             else
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // 1. Accept (无图标)
                   if (_b!['can_accept'] == true) ...[
                     _actionButton(
                       label: 'Accept',
                       onPressed: () => _update('Confirmed'),
                     ),
                     const SizedBox(height: 10),
-                    // 2. Decline (无图标)
                     _actionButton(
                       label: 'Decline',
                       onPressed: _cancel,
@@ -639,28 +644,9 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                     const SizedBox(height: 10),
                   ],
 
-                  // 3. Start Service (无图标)
-                  if (_b!['can_start'] == true) ...[
-                    _actionButton(
-                      label: 'Start Service',
-                      onPressed: () => _update('In-Progress'),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-
-                  // 4. Complete Service (无图标)
-                  if (_b!['booking_status'] == 'In-Progress') ...[
-                    _actionButton(
-                      label: 'Complete Service',
-                      onPressed: () => _update('Completed'),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-
-                  // 5. Chat with Customer (保留图标)
                   _actionButton(
                     label: 'Chat with Customer',
-                    icon: Icons.chat_bubble_outline, // 保留图标
+                    icon: Icons.chat_bubble_outline,
                     onPressed: _openChat,
                     outlined: true,
                   ),

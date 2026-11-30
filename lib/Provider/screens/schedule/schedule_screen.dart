@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:fyp2/shared/chat/chat_inbox_screen.dart';
 import 'package:fyp2/Provider/services/booking_service.dart';
 import 'booking_map_view_screen.dart';
+import 'completed.dart';
 
 class ScheduleScreen extends StatefulWidget {
   const ScheduleScreen({super.key});
@@ -68,14 +69,17 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         return;
       }
 
-      final now = DateTime.now().toUtc().toIso8601String();
+      final now = DateTime.now();
+      final startOfDay = DateTime(now.year, now.month, now.day)
+          .toUtc()
+          .toIso8601String();
 
       final res = await _client
           .from('bookings')
-          .select()
+          .select('*, customer_profiles!inner(users!inner(full_name, phone))')
           .eq('provider_id', providerId)
-          .not('booking_status', 'in', '(Cancelled,Completed)')
-          .gte('scheduled_datetime', now)
+          .not('booking_status', 'in', '(Cancelled,Completed,Expired)')
+          .or('scheduled_datetime.gte.$startOfDay,booking_status.eq.In-Progress')
           .order('scheduled_datetime', ascending: true);
 
       if (!mounted) return;
@@ -101,9 +105,19 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     if (dt == null) return false;
 
     final status = (b['booking_status'] ?? '').toString().toLowerCase();
-    if (status == 'completed' || status == 'cancelled') return false;
+    if (status == 'completed' || status == 'cancelled' || status == 'expired') {
+      return false;
+    }
 
-    return dt.isBefore(DateTime.now());
+    if (status == 'in-progress') {
+      return false;
+    }
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final bookingDay = DateTime(dt.year, dt.month, dt.day);
+
+    return bookingDay.isBefore(today);
   }
 
   List<Map<String, dynamic>> _groupUpcoming() {
@@ -178,13 +192,19 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     }).length;
   }
 
-  void _showAppDialog({required String title, required String message, required bool isError}) {
+  void _showAppDialog({
+    required String title,
+    required String message,
+    required bool isError,
+  }) {
     showDialog(
       context: context,
       builder: (ctx) {
         final lang = Localizations.localeOf(context).languageCode;
         return Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           elevation: 10,
           backgroundColor: Colors.white,
           child: Padding(
@@ -207,13 +227,20 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 const SizedBox(height: 16),
                 Text(
                   title,
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
                 Text(
                   message,
-                  style: TextStyle(fontSize: 14, color: Colors.grey.shade700, height: 1.4),
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: Colors.grey.shade700,
+                    height: 1.4,
+                  ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 24),
@@ -225,11 +252,16 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _primaryOrange,
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                     child: Text(
                       lang == 'zh' ? '知道了' : (lang == 'ms' ? 'OK' : 'OK'),
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                      ),
                     ),
                   ),
                 ),
@@ -640,8 +672,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     final isZh = lang == 'zh';
     final isMs = lang == 'ms';
 
-    final serviceName = b['service_name_snapshot']?.toString() ??
-        (isZh ? '服务' : (isMs ? 'Perkhidmatan' : 'Service'));
+    final serviceName =
+        b['service_name_snapshot']?.toString() ??
+            (isZh ? '服务' : (isMs ? 'Perkhidmatan' : 'Service'));
     final address = b['customer_address']?.toString() ?? '';
     final status = b['booking_status']?.toString() ?? 'Pending';
     final scheduledAt = b['scheduled_datetime']?.toString();
@@ -801,6 +834,22 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         (isZh ? '服务' : (isMs ? 'Perkhidmatan' : 'Service'));
     final address = b['customer_address']?.toString() ?? '-';
     final status = b['booking_status']?.toString() ?? 'Pending';
+
+    String translatedStatus = status;
+    if (status.toLowerCase() == 'confirmed') {
+      translatedStatus = isZh ? '已确认' : (isMs ? 'Disahkan' : 'Confirmed');
+    } else if (status.toLowerCase() == 'pending') {
+      translatedStatus = isZh ? '待处理' : (isMs ? 'Tertunda' : 'Pending');
+    } else if (status.toLowerCase() == 'in-progress') {
+      translatedStatus = isZh ? '进行中' : (isMs ? 'Sedang Berjalan' : 'In-Progress');
+    } else if (status.toLowerCase() == 'completed') {
+      translatedStatus = isZh ? '已完成' : (isMs ? 'Selesai' : 'Completed');
+    } else if (status.toLowerCase() == 'cancelled') {
+      translatedStatus = isZh ? '已取消' : (isMs ? 'Dibatalkan' : 'Cancelled');
+    } else if (status.toLowerCase() == 'expired') {
+      translatedStatus = isZh ? '已过期' : (isMs ? 'Tamat Tempoh' : 'Expired');
+    }
+
     final scheduledAt = b['scheduled_datetime']?.toString();
     final duration = b['duration_minutes'];
     final amount = b['total_amount'];
@@ -810,17 +859,26 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     final coordinates = b['customer_coordinates']?.toString();
 
     String customerName = isZh ? '客户' : (isMs ? 'Pelanggan' : 'Customer');
-    if (customerId != null) {
+
+    final nestedName = b['customer_profiles']?['users']?['full_name'];
+    if (nestedName != null && nestedName.toString().isNotEmpty) {
+      customerName = nestedName.toString();
+    } else if (b['users']?['full_name'] != null) {
+      customerName = b['users']['full_name'].toString();
+    }
+    else if (customerId != null && customerId.isNotEmpty) {
       try {
         final row = await _client
             .from('users')
             .select('full_name')
             .eq('user_id', customerId)
             .maybeSingle();
-        if (row?['full_name'] != null) {
-          customerName = row!['full_name'].toString();
+        if (row != null && row['full_name'] != null && row['full_name'].toString().isNotEmpty) {
+          customerName = row['full_name'].toString();
         }
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('Fetch customer error: $e');
+      }
     }
 
     if (!mounted) return;
@@ -832,7 +890,6 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
-          // 👇 改成 X 按钮放在右上角
           titlePadding: const EdgeInsets.fromLTRB(20, 20, 12, 0),
           title: Row(
             children: [
@@ -883,7 +940,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 ),
                 _detailRow(
                   isZh ? '状态' : (isMs ? 'Status' : 'Status'),
-                  status,
+                  translatedStatus, // 使用翻译后的状态
                   Icons.info_outline,
                 ),
                 _detailRow(
@@ -935,11 +992,12 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                   customerName: customerName,
                   isZh: isZh,
                   isMs: isMs,
+                  scheduledAt: scheduledAt,
+                  providerId: b['provider_id']?.toString(),
                 ),
               ],
             ),
           ),
-          // 去掉原来的 actions 配置
           actions: null,
         ),
       ),
@@ -1018,7 +1076,12 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   }
 
   Future<void> _openMap(
-      double? lat, double? lng, String address, bool isZh, bool isMs) async {
+      double? lat,
+      double? lng,
+      String address,
+      bool isZh,
+      bool isMs,
+      ) async {
     if (lat == null || lng == null) {
       if (!mounted) return;
       _showAppDialog(
@@ -1055,11 +1118,12 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     required String customerName,
     required bool isZh,
     required bool isMs,
+    required String? scheduledAt,
+    required String? providerId,
   }) {
     final lowerStatus = status.toLowerCase();
-    final isInProgress = lowerStatus == 'in-progress';
     final isConfirmed = lowerStatus == 'confirmed';
-    final isPending = lowerStatus == 'pending';
+    final isInProgress = lowerStatus == 'in-progress';
 
     final buttons = <Widget>[];
 
@@ -1080,98 +1144,116 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       );
     }
 
-    if (isPending) {
-      buttons.add(
-        _actionButton(
-          label: isZh
-              ? '接受预约'
-              : (isMs ? 'Terima Tempahan' : 'Accept Booking'),
-          icon: Icons.check_circle_outline,
-          color: _successGreen,
-          onTap: () async {
-            await _updateStatus(bookingId, 'Confirmed', isZh, isMs);
-            if (ctx.mounted) Navigator.pop(ctx);
-            _load();
-          },
-        ),
-      );
-    }
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
 
-    if (isPending) {
-      buttons.add(
-        _actionButton(
-          label: isZh
-              ? '取消预约'
-              : (isMs ? 'Batal Tempahan' : 'Cancel Booking'),
-          icon: Icons.cancel_outlined,
-          color: Colors.red.shade600,
-          outlined: true,
-          onTap: () async {
-            final confirm = await showDialog<bool>(
-              context: ctx,
-              builder: (c) => AlertDialog(
-                title: Text(isZh
-                    ? '取消预约'
-                    : (isMs ? 'Batal Tempahan' : 'Cancel Booking')),
-                content: Text(
-                  isZh
-                      ? '你确定要取消这个预约吗？'
+    final hasOtherInProgress = _bookings.any((b) {
+      if (b['booking_status'] != 'In-Progress' || b['booking_id'] == bookingId) {
+        return false;
+      }
+
+      final rawDt = b['scheduled_datetime']?.toString();
+      if (rawDt == null) return false;
+
+      final dt = DateTime.tryParse(rawDt)?.toLocal();
+      if (dt == null) return false;
+
+      final bookingDay = DateTime(dt.year, dt.month, dt.day);
+
+      return bookingDay.isAtSameMomentAs(today);
+    });
+
+    if (isConfirmed) {
+      final dt = scheduledAt != null
+          ? DateTime.tryParse(scheduledAt)?.toLocal()
+          : null;
+      final now = DateTime.now();
+
+      final canStart = dt != null &&
+          now.isAfter(dt.subtract(const Duration(minutes: 15)));
+
+      if (canStart) {
+        if (hasOtherInProgress) {
+          buttons.add(
+            _actionButton(
+              label: isZh ? '开始服务' : (isMs ? 'Mula Kerja' : 'Start Job'),
+              icon: null,
+              color: Colors.grey,
+              onTap: () {
+                _showAppDialog(
+                  title: isZh ? '提示' : (isMs ? 'Makluman' : 'Notice'),
+                  message: isZh
+                      ? '您有一个正在进行中的订单，请先完成当前的报告并点击“完成服务”，然后再开始新的订单。'
                       : (isMs
-                      ? 'Adakah anda pasti mahu membatalkan tempahan ini?'
-                      : 'Are you sure you want to cancel this booking?'),
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(c, false),
-                    child: Text(isZh ? '不' : (isMs ? 'Tidak' : 'No')),
-                  ),
-                  TextButton(
-                    onPressed: () => Navigator.pop(c, true),
-                    style: TextButton.styleFrom(foregroundColor: Colors.red),
-                    child: Text(isZh
-                        ? '是的，取消'
-                        : (isMs ? 'Ya, Batal' : 'Yes, Cancel')),
+                      ? 'Anda mempunyai tempahan sedang berjalan. Sila selesaikan laporan semasa dan klik "Selesai Kerja" sebelum memulakan tempahan baharu.'
+                      : 'You have an ongoing booking. Please complete the current report and click "Finished" before starting a new job.'),
+                  isError: true,
+                );
+              },
+            ),
+          );
+          buttons.add(const SizedBox(height: 8));
+          buttons.add(
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.orange.shade50,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.orange.shade200),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.info_outline, size: 18, color: Colors.orange.shade800),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      isZh
+                          ? '请先完成当前进行中的订单（填写报告）后再开始。'
+                          : (isMs
+                          ? 'Sila selesaikan tempahan semasa (isi laporan) sebelum bermula.'
+                          : 'Please complete the current ongoing booking (fill report) before starting.'),
+                      style: TextStyle(fontSize: 12, color: Colors.orange.shade900),
+                    ),
                   ),
                 ],
               ),
-            );
-            if (confirm != true) return;
-            await _cancelBooking(bookingId, isZh, isMs);
-            if (ctx.mounted) Navigator.pop(ctx);
-            _load();
-          },
-        ),
-      );
-    }
-
-    if (isConfirmed) {
-      buttons.add(
-        _actionButton(
-          label: isZh ? '开始服务' : (isMs ? 'Mula Kerja' : 'Start Job'),
-          // 👇 Icon 设为 null，改成橙色
-          icon: null,
-          color: _primaryOrange,
-          onTap: () async {
-            await _updateStatus(bookingId, 'In-Progress', isZh, isMs);
-            if (ctx.mounted) Navigator.pop(ctx);
-            _load();
-          },
-        ),
-      );
+            ),
+          );
+        } else {
+          buttons.add(
+            _actionButton(
+              label: isZh ? '开始服务' : (isMs ? 'Mula Kerja' : 'Start Job'),
+              icon: null,
+              color: _primaryOrange,
+              onTap: () async {
+                await _updateStatus(bookingId, 'In-Progress', isZh, isMs);
+                if (ctx.mounted) Navigator.pop(ctx);
+                _load();
+              },
+            ),
+          );
+        }
+      }
     }
 
     if (isInProgress) {
       buttons.add(
         _actionButton(
-          label: isZh
-              ? '标记为完成'
-              : (isMs ? 'Tanda Selesai' : 'Mark as Completed'),
+          label: isZh ? '完成服务' : (isMs ? 'Selesai Kerja' : 'Finished'),
           icon: Icons.check_circle,
           color: _successGreen,
           onTap: () async {
-            await _updateStatus(bookingId, 'Completed', isZh, isMs);
-            if (ctx.mounted) Navigator.pop(ctx);
-            _load();
+            Navigator.pop(ctx);
+            final result = await Navigator.push<bool>(
+              context,
+              MaterialPageRoute(
+                builder: (_) => CompletedScreen(
+                  bookingId: bookingId,
+                  providerId: providerId ?? '',
+                ),
+              ),
+            );
+            if (result == true) _load();
           },
         ),
       );
@@ -1191,10 +1273,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             Expanded(
               child: Text(
                 isZh
-                    ? '没有可用的操作。'
+                    ? '未到开始时间，暂无可用的操作。'
                     : (isMs
-                    ? 'Tiada tindakan tersedia untuk tempahan ini.'
-                    : 'No action is available for this booking.'),
+                    ? 'Belum tiba masa untuk bermula, tiada tindakan tersedia.'
+                    : 'Not time to start yet, no action available.'),
                 style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
               ),
             ),
@@ -1214,7 +1296,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
 
   Widget _actionButton({
     required String label,
-    IconData? icon, // 允许为 null
+    IconData? icon,
     required Color color,
     required VoidCallback onTap,
     bool outlined = false,
@@ -1241,7 +1323,6 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       );
     }
 
-    // 如果没有 icon，就用普通按钮或者去掉 icon 属性的按钮
     if (icon == null) {
       return SizedBox(
         width: double.infinity,
@@ -1348,7 +1429,11 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   }
 
   Future<void> _updateStatus(
-      String bookingId, String newStatus, bool isZh, bool isMs) async {
+      String bookingId,
+      String newStatus,
+      bool isZh,
+      bool isMs,
+      ) async {
     try {
       await _bookingService.updateStatus(bookingId, newStatus);
 
@@ -1372,28 +1457,6 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             : (isMs
             ? 'Tempahan ditanda sebagai $newStatus'
             : 'Booking marked as $newStatus'),
-        isError: false,
-      );
-    } catch (e) {
-      if (!mounted) return;
-      _showAppDialog(
-        title: isZh ? '错误' : (isMs ? 'Ralat' : 'Error'),
-        message: _friendlyError(e),
-        isError: true,
-      );
-    }
-  }
-
-  Future<void> _cancelBooking(String bookingId, bool isZh, bool isMs) async {
-    try {
-      await _bookingService.cancel(bookingId, 'Cancelled by provider');
-
-      if (!mounted) return;
-      _showAppDialog(
-        title: isZh ? '成功' : (isMs ? 'Berjaya' : 'Success'),
-        message: isZh
-            ? '预约已取消'
-            : (isMs ? 'Tempahan dibatalkan' : 'Booking cancelled'),
         isError: false,
       );
     } catch (e) {
@@ -1507,6 +1570,12 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         icon = Icons.pending;
         displayText = isZh ? '待处理' : (isMs ? 'TERTUNDA' : 'PENDING');
         break;
+      case 'expired':
+        bg = Colors.red.shade50;
+        fg = Colors.red.shade700;
+        icon = Icons.timer_off;
+        displayText = isZh ? '已过期' : (isMs ? 'TAMAT TEMPOH' : 'EXPIRED');
+        break;
       default:
         bg = Colors.grey.shade100;
         fg = Colors.grey.shade700;
@@ -1566,7 +1635,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     if (raw == null) return '--';
     try {
       final dt = DateTime.parse(raw).toLocal();
-      return DateFormat.yMMMd().add_Hm().format(dt);
+      return DateFormat('MMM d, yyyy h:mm a').format(dt);
     } catch (_) {
       return '--';
     }
@@ -1576,9 +1645,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     if (raw == null) return '--:--';
     try {
       final dt = DateTime.parse(raw).toLocal();
-      final h = dt.hour.toString().padLeft(2, '0');
-      final m = dt.minute.toString().padLeft(2, '0');
-      return '$h:$m';
+      return DateFormat('h:mm a').format(dt);
     } catch (_) {
       return '--:--';
     }

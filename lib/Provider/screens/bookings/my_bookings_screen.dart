@@ -13,23 +13,28 @@ class MyBookingsScreen extends StatefulWidget {
 class _MyBookingsScreenState extends State<MyBookingsScreen> {
   final _service = BookingService();
 
-  // 标签只有这 5 个
-  final tabs = ['New', 'Confirmed', 'In-Progress', 'Completed', 'Cancelled'];
+  final tabs = [
+    'New',
+    'Confirmed',
+    'In-Progress',
+    'Completed',
+    'Cancelled',
+    'Expired'
+  ];
 
-  // 映射到数据库的真实状态
   final statusMap = {
     'New': 'Pending',
     'Confirmed': 'Confirmed',
     'In-Progress': 'In-Progress',
     'Completed': 'Completed',
     'Cancelled': 'Cancelled',
+    'Expired': 'Expired',
   };
 
   int _tab = 0;
   List<Map<String, dynamic>> _items = [];
   bool _loading = true;
 
-  // 🎨 Orange + White theme
   static const _primaryOrange = Color(0xFFFF6B00);
   static const _lightOrange = Color(0xFFFFF7ED);
   static const _borderOrange = Color(0xFFFFE0CC);
@@ -43,23 +48,29 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
   Future<void> _load() async {
     if (mounted) setState(() => _loading = true);
     try {
-      final items = await _service.getMyBookings(status: statusMap[tabs[_tab]]);
+      final currentStatus = statusMap[tabs[_tab]]!;
+
+      final items = await _service.getMyBookings(status: currentStatus);
       if (!mounted) return;
 
-      // 过滤逻辑：如果单子时间已过，且状态不是 Completed / Cancelled，则直接隐藏
       final now = DateTime.now();
       final filteredItems = items.where((b) {
         final status = (b['booking_status'] ?? '').toString().toLowerCase();
 
-        // 已完成和已取消的永远显示，不受时间限制
-        if (status == 'completed' || status == 'cancelled') return true;
+        if (currentStatus == 'Expired') {
+          return status == 'expired';
+        }
+
+        if (status == 'completed' || status == 'cancelled') {
+          return true;
+        }
 
         final dateStr = b['scheduled_datetime']?.toString() ?? b['booking_date']?.toString();
         if (dateStr == null) return true;
         final dt = DateTime.tryParse(dateStr)?.toLocal();
         if (dt == null) return true;
 
-        return dt.isAfter(now); // 未来的单子显示，过期的隐藏
+        return dt.isAfter(now);
       }).toList();
 
       setState(() {
@@ -80,7 +91,6 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
     }
   }
 
-  // ============= 通用弹窗组件 (Pop-up Box) =============
   void _showAppDialog({required String title, required String message, required bool isError}) {
     showDialog(
       context: context,
@@ -144,7 +154,6 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
     );
   }
 
-  // 翻译 Tab 标题
   String _translateTab(String tab) {
     final lang = Localizations.localeOf(context).languageCode;
     if (lang == 'zh') {
@@ -153,12 +162,14 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
       if (tab == 'In-Progress') return '进行中';
       if (tab == 'Completed') return '已完成';
       if (tab == 'Cancelled') return '已取消';
+      if (tab == 'Expired') return '已过期';
     } else if (lang == 'ms') {
       if (tab == 'New') return 'Baharu';
       if (tab == 'Confirmed') return 'Disahkan';
       if (tab == 'In-Progress') return 'Sedang Berjalan';
       if (tab == 'Completed') return 'Selesai';
       if (tab == 'Cancelled') return 'Dibatalkan';
+      if (tab == 'Expired') return 'Tamat Tempoh';
     }
     return tab;
   }
@@ -175,7 +186,6 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
       appBar: AppBar(
         title: Text(
           isZh ? '我的预约' : (isMs ? 'Tempahan Saya' : 'My Bookings'),
-          // 👇 强制指定白色
           style: const TextStyle(
             fontWeight: FontWeight.w600,
             color: Colors.white,
@@ -190,7 +200,6 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
         bottom: false,
         child: Column(
           children: [
-            // ---- Status Filter Chips ----
             Container(
               color: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -236,7 +245,6 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
             ),
             const Divider(height: 1),
 
-            // ---- List ----
             Expanded(
               child: _loading
                   ? const Center(
@@ -248,7 +256,6 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                 child: _items.isEmpty
                     ? _buildEmpty(isZh, isMs)
                     : ListView(
-                  // 👇 添加了 BouncingScrollPhysics 实现拉到底部的弹性效果
                   physics: const AlwaysScrollableScrollPhysics(
                     parent: BouncingScrollPhysics(),
                   ),
@@ -272,7 +279,6 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
 
   Widget _buildEmpty(bool isZh, bool isMs) {
     return ListView(
-      // 👇 无数据页面也加上弹性效果
       physics: const AlwaysScrollableScrollPhysics(
         parent: BouncingScrollPhysics(),
       ),
@@ -362,7 +368,6 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header: ID + Amount
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -403,19 +408,15 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
               ),
               const SizedBox(height: 12),
 
-              // Customer
               _infoRow(Icons.person_outline, cust),
               const SizedBox(height: 4),
 
-              // Service
               _infoRow(Icons.build_outlined, svc),
               const SizedBox(height: 4),
 
-              // Date
               _infoRow(Icons.calendar_today_outlined, date),
               const SizedBox(height: 12),
 
-              // Status + View detail
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -486,7 +487,13 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
         icon = Icons.cancel_outlined;
         displayStatus = isZh ? '已取消' : (isMs ? 'DIBATALKAN' : 'CANCELLED');
         break;
-      default: // pending / new
+      case 'expired':
+        bg = Colors.red.shade50;
+        fg = Colors.red.shade700;
+        icon = Icons.timer_off;
+        displayStatus = isZh ? '已过期' : (isMs ? 'TAMAT TEMPOH' : 'EXPIRED');
+        break;
+      default:
         bg = const Color(0xFFFEF3C7);
         fg = const Color(0xFFF59E0B);
         icon = Icons.pending_outlined;
