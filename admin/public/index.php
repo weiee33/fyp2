@@ -89,19 +89,6 @@ try {
             if (mb_strlen($categoryName) < 2 || mb_strlen($categoryName) > 100) {
                 throw new ApiException(400, 'Category name must be between 2 and 100 characters.');
             }
-            $existing = $api->rpc('admin_list', [
-                'resource' => 'categories',
-                'search' => $categoryName,
-                'status_filter' => '',
-                'page_number' => 1,
-            ]);
-            foreach (($existing['items'] ?? []) as $item) {
-                $sameName = mb_strtolower(trim((string)($item['category_name'] ?? ''))) === mb_strtolower($categoryName);
-                $isOtherRecord = ($id === '' || ($item['category_id'] ?? '') !== $id);
-                if ($sameName && $isOtherRecord) {
-                    throw new ApiException(400, 'A category with this name already exists. Please choose a different name.');
-                }
-            }
             $payload['name'] = $categoryName;
 
             $allowedIcons = [
@@ -173,9 +160,9 @@ try {
 
             $withdrawalsTotal = 0.0;
             try {
-                $withdrawalQuery = '/rest/v1/provider_withdrawals?select=amount&status=eq.Completed'
-                    . '&created_at=gte.' . rawurlencode($from . 'T00:00:00Z')
-                    . '&created_at=lte.' . rawurlencode($to . 'T23:59:59.999Z');
+                $withdrawalQuery = '/rest/v1/provider_withdrawals?select=amount,status,created_at&status=ilike.completed'
+                    . '&created_at=gte.' . rawurlencode($from . 'T00:00:00+08:00')
+                    . '&created_at=lte.' . rawurlencode($to . 'T23:59:59.999+08:00');
                 if ($provider !== '') {
                     $withdrawalQuery .= '&provider_id=eq.' . rawurlencode(Security::uuid($provider));
                 }
@@ -185,8 +172,8 @@ try {
                         $withdrawalsTotal += (float)($w['amount'] ?? 0);
                     }
                 }
-            } catch (Throwable) {
-                $withdrawalsTotal = 0.0;
+            } catch (Throwable $e) {
+                error_log('Withdrawals query error: ' . $e->getMessage());
             }
             $data['withdrawals_total'] = $withdrawalsTotal;
         } elseif (in_array($page,$resources,true)) {
