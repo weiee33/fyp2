@@ -91,12 +91,49 @@ try {
             }
             $payload['name'] = $categoryName;
 
+            $iconMap = [
+                '🚰 Plumbing' => 'Icons.plumbing',
+                '🔥 Water Heater' => 'Icons.water_heater',
+                '⚡ Electrical' => 'Icons.electrical_services',
+                '💡 Lighting' => 'Icons.lightbulb_outline',
+                '🏠 Smart Home' => 'Icons.smart_toy_outlined',
+                '❄️ Air-Conditioning' => 'Icons.ac_unit',
+                '🧹 Home Cleaning' => 'Icons.cleaning_services',
+                '🪟 Window Cleaning' => 'Icons.window_outlined',
+                '🔧 Handyman' => 'Icons.handyman',
+                '🛠️ Home Repair' => 'Icons.home_repair_service',
+                '🎨 Painting' => 'Icons.format_paint',
+                '🧱 Renovation' => 'Icons.foundation',
+                '🪚 Carpentry' => 'Icons.carpenter',
+                '🐜 Pest Control' => 'Icons.pest_control',
+                '🌿 Gardening' => 'Icons.grass',
+                '🚚 Moving' => 'Icons.local_shipping',
+                '📦 Delivery' => 'Icons.inventory_2_outlined',
+                '🧊 Appliance Repair' => 'Icons.kitchen',
+                '🏚️ Roofing' => 'Icons.roofing',
+                '💧 Waterproofing' => 'Icons.water_damage',
+                '📹 Security' => 'Icons.security',
+                '🔐 Locksmith' => 'Icons.lock_outline',
+                '🧺 Laundry' => 'Icons.local_laundry_service',
+                '🐾 Pet Care' => 'Icons.pets',
+                '🚗 Car Wash' => 'Icons.directions_car',
+                '💻 IT Support' => 'Icons.computer',
+                '💬 Consultation' => 'Icons.chat_bubble_outline',
+            ];
             $iconOption = trim((string)($_POST['icon_option'] ?? ''));
-            if ($iconOption !== '' && !preg_match('/^Icons\.[a-z][a-z0-9_]{1,60}$/', $iconOption)) {
+
+            if ($iconOption === '' || $iconOption === 'None (no icon)') {
+                $resolvedIcon = '';
+            } elseif (isset($iconMap[$iconOption])) {
+                $resolvedIcon = $iconMap[$iconOption];
+            } elseif (in_array($iconOption, $iconMap, true)) {
+                $resolvedIcon = $iconOption;
+            } else {
                 throw new ApiException(400, 'Choose a valid category icon.');
             }
+
             $payload['color'] = '#ea580c';
-            $payload['icon_url'] = $iconOption;
+            $payload['icon_url'] = $resolvedIcon;
             $payload['parent_id'] = null;
         }
         $result = $action==='provider_support_reply'

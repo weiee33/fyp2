@@ -51,7 +51,7 @@ $detailHeading=$page==='categories'?($record?'Edit category':'New category'):($p
             'Icons.computer' => '💻 IT Support',
             'Icons.chat_bubble_outline' => '💬 Consultation',
         ];
-        $currentIcon = (string)($record['icon_url'] ?? '');
+        $currentIcon = isset($_GET['clear_icon']) ? '' : (string)($record['icon_url'] ?? '');
         $currentIconLabel = $presetIcons[$currentIcon] ?? $currentIcon;
     ?>
     <form method="post" action="<?= e($detailAction) ?>" class="category-form">
@@ -79,25 +79,28 @@ $detailHeading=$page==='categories'?($record?'Edit category':'New category'):($p
             </div>
             <div class="span-two">
                 <label for="category-icon-input">Category icon</label>
-                <input type="hidden" id="category-icon-option" name="icon_option" value="<?= e($currentIcon) ?>">
-                <input
-                    type="text"
-                    id="category-icon-input"
-                    list="category-icon-datalist"
-                    autocomplete="off"
-                    value="<?= e($currentIconLabel) ?>"
-                    placeholder="Select or type to search (e.g. Plumbing, Clean, AC)..."
-                    onfocus="this.select()"
-                    onchange="syncCategoryIconValue(this.value)"
-                    oninput="syncCategoryIconValue(this.value)"
-                >
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <input
+                        type="text"
+                        id="category-icon-input"
+                        name="icon_option"
+                        list="category-icon-datalist"
+                        autocomplete="off"
+                        value="<?= e($currentIconLabel) ?>"
+                        placeholder="Select or type to search (e.g. Plumbing, Clean, AC)..."
+                        style="flex: 1;"
+                    >
+                    <?php if ($currentIconLabel !== ''): ?>
+                        <a class="button button-secondary button-small" href="<?= e(url('categories', LocalLife\Workspace::filters($_GET) + ($recordId ? ['id' => $recordId, 'clear_icon' => '1'] : ['new' => '1']))) ?>">Clear</a>
+                    <?php endif; ?>
+                </div>
                 <datalist id="category-icon-datalist">
-                    <option value="None (no icon)" data-icon=""></option>
+                    <option value="None (no icon)"></option>
                     <?php foreach($presetIcons as $val => $label): ?>
-                        <option value="<?= e($label) ?>" data-icon="<?= e($val) ?>"></option>
+                        <option value="<?= e($label) ?>"></option>
                     <?php endforeach; ?>
                 </datalist>
-                <p class="field-note">Click the arrow to view all icons, or type to filter (e.g. "Plu" for Plumbing).</p>
+                <p class="field-note">Delete text (Ctrl+A, Backspace) or click Clear to view all icons, or type to filter.</p>
             </div>
         </div>
         <div class="form-actions">
@@ -105,30 +108,6 @@ $detailHeading=$page==='categories'?($record?'Edit category':'New category'):($p
             <a class="button button-secondary" href="<?= e($closeUrl) ?>" data-close-record>Cancel</a>
         </div>
     </form>
-    <script>
-        (function() {
-            const iconMap = <?= json_encode(array_flip($presetIcons), JSON_UNESCAPED_UNICODE) ?>;
-            iconMap['None (no icon)'] = '';
-            window.syncCategoryIconValue = function(typedLabel) {
-                const hidden = document.getElementById('category-icon-option');
-                const trimmed = typedLabel.trim();
-                if (Object.prototype.hasOwnProperty.call(iconMap, trimmed)) {
-                    hidden.value = iconMap[trimmed];
-                    return;
-                }
-                const lower = trimmed.toLowerCase();
-                for (const [label, val] of Object.entries(iconMap)) {
-                    if (label.toLowerCase().includes(lower) && lower !== '') {
-                        hidden.value = val;
-                        return;
-                    }
-                }
-                if (trimmed === '') {
-                    hidden.value = '';
-                }
-            };
-        })();
-    </script>
     <?php if($record): ?><div class="danger-zone"><div><h3>Delete category</h3><p>Categories with services or subcategories must be deactivated to preserve history.</p></div><form method="post" action="<?= e($detailAction) ?>"><?= viewFields('category_delete',$recordId,$version) ?><button class="button button-danger">Delete category</button></form></div><?php endif; ?>
 <?php elseif($page==='bookings'): ?>
     <div class="booking-summary"><div><?= badge($record['status'] ?? $record['booking_status']) ?><h3><?= e($record['service_name']) ?></h3><p><?= e($record['customer_name']) ?> <span class="muted">with</span> <?= e($record['provider_name']) ?></p></div><div class="booking-amount"><span>Total amount</span><strong><?= e(money($record['total_amount'])) ?></strong></div></div>
