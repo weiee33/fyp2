@@ -15,7 +15,7 @@ class CustomerHomeService {
     return List<Map<String, dynamic>>.from(rows);
   }
 
-  /// Actual verified providers with an available service, ordered by rating.
+  /// Actual verified providers with matching services, ordered by bookable slots then rating.
   /// Directory results are not personalised AI predictions.
   Future<List<Map<String, dynamic>>> getRecommendedProviders() async {
     final rows = await _client.rpc('customer_provider_directory');
