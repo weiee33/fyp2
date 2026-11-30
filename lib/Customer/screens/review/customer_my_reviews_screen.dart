@@ -52,7 +52,14 @@ class _CustomerMyReviewsScreenState extends State<CustomerMyReviewsScreen> {
   @override
   void initState() {
     super.initState();
+    CustomerReviewService.submissions.addListener(_reload);
     _reviews = _fetchRows();
+  }
+
+  @override
+  void dispose() {
+    CustomerReviewService.submissions.removeListener(_reload);
+    super.dispose();
   }
 
   Future<List<Map<String, dynamic>>> _fetchRows() async {
@@ -81,7 +88,9 @@ class _CustomerMyReviewsScreenState extends State<CustomerMyReviewsScreen> {
 
   Future<void> _reload() async {
     final request = _fetchRows();
-    setState(() => _reviews = request);
+    setState(() {
+      _reviews = request;
+    });
     try {
       await request;
     } catch (_) {
@@ -178,7 +187,6 @@ class _CustomerMyReviewsScreenState extends State<CustomerMyReviewsScreen> {
                               ),
                             ),
                           );
-                          if (mounted) await _reload();
                         },
                       ),
                     ),

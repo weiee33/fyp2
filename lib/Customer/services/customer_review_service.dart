@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'customer_image_service.dart';
 import 'customer_transaction_service.dart';
 
 class CustomerReviewService {
+  static final submissions = ValueNotifier<int>(0);
   final SupabaseClient? _providedClient;
   final CustomerRpc? rpc;
   CustomerReviewService({SupabaseClient? client, this.rpc})
@@ -47,16 +49,14 @@ class CustomerReviewService {
     if (ratingScore < 1 || ratingScore > 5) {
       throw const FormatException('Choose a rating from 1 to 5 stars.');
     }
-    await _client.rpc(
-      'customer_submit_review',
-      params: {
-        'p_booking_id': bookingId,
-        'p_rating': ratingScore,
-        'p_comment': comment?.trim(),
-        // Permanent object path in a private bucket, never an expiring signed URL.
-        'p_image_url': imageUrl,
-      },
-    );
+    await _call('customer_submit_review', {
+      'p_booking_id': bookingId,
+      'p_rating': ratingScore,
+      'p_comment': comment?.trim(),
+      // Permanent object path in a private bucket, never an expiring signed URL.
+      'p_image_url': imageUrl,
+    });
+    submissions.value++;
   }
 
   Future<List<Map<String, dynamic>>> getMyReviews() async {
