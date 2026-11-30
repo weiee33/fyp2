@@ -1,4 +1,5 @@
 import '../../widgets/service_cooldown.dart';
+import '../../services/customer_transaction_service.dart';
 import '../../agent/agent_surface.dart';
 import 'package:fyp2/Customer/widgets/customer_scaffold.dart';
 import 'package:fyp2/shared/localization/app_language.dart';
@@ -42,12 +43,14 @@ class _CustomerProviderDetailScreenState
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    CustomerTransactionService.cancellations.addListener(_fetch);
     _service = widget.browsingService ?? CustomerBrowsingService();
     _fetch();
   }
 
   @override
   void dispose() {
+    CustomerTransactionService.cancellations.removeListener(_fetch);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

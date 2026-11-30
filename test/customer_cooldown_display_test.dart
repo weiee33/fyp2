@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:fyp2/Customer/services/customer_transaction_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp2/Customer/widgets/service_cooldown.dart';
@@ -20,6 +21,7 @@ class _ProviderFixture extends CustomerBrowsingService {
         ),
       );
   int calls = 0;
+  bool cancelled = true;
   @override
   Future<Map<String, dynamic>?> getProviderDetails(String providerId) async {
     calls++;
@@ -37,7 +39,8 @@ class _ProviderFixture extends CustomerBrowsingService {
       'cooldown_status': {
         'server_now': '2040-01-01T00:00:00Z',
         'cooldowns': [
-          {'service_id': 'service', 'retry_at': '2040-01-01T00:25:30Z'},
+          if (cancelled)
+            {'service_id': 'service', 'retry_at': '2040-01-01T00:25:30Z'},
         ],
       },
     };
@@ -49,6 +52,43 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await AppLanguage.instance.load();
   });
+
+  testWidgets(
+    'a mounted detail shows the restriction on the first return after cancellation',
+    (tester) async {
+      final provider = _ProviderFixture()..cancelled = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CustomerProviderDetailScreen(
+            providerId: 'provider',
+            heroTag: 'provider',
+            browsingService: provider,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final button = find.widgetWithText(ElevatedButton, 'Choose date & book');
+      await tester.ensureVisible(button);
+      expect(tester.widget<ElevatedButton>(button).onPressed, isNotNull);
+      final nav = tester.state<NavigatorState>(find.byType(Navigator));
+      nav.push(MaterialPageRoute<void>(builder: (_) => const Scaffold()));
+      await tester.pumpAndSettle();
+      final transactions = CustomerTransactionService(
+        rpc: (name, params) async {
+          expect(name, 'customer_cancel_booking');
+          provider.cancelled = true;
+          return {'booking_id': 'booking', 'booking_status': 'Cancelled'};
+        },
+      );
+      await transactions.cancelBooking('booking', 'Change of plans');
+      nav.pop();
+      await tester.pumpAndSettle();
+      expect(provider.calls, 2);
+      expect(find.text('25:30'), findsOneWidget);
+      expect(tester.widget<ElevatedButton>(button).onPressed, isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   testWidgets(
     'server countdown disables booking and expires without phone clock dependence',

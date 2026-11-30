@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/booking_model.dart';
 
@@ -7,6 +8,7 @@ typedef CustomerRpc =
 
 /// All identity, availability, price and state transitions are owned by the server.
 class CustomerTransactionService {
+  static final cancellations = ValueNotifier<int>(0);
   final SupabaseClient? _client;
   final CustomerRpc? _rpcOverride;
   final CustomerRpc? _functionOverride;
@@ -98,18 +100,18 @@ class CustomerTransactionService {
               as Map,
         ),
       );
-  Future<CustomerBooking> cancelBooking(
-    String bookingId,
-    String reason,
-  ) async => CustomerBooking.fromJson(
-    Map<String, dynamic>.from(
-      await _rpc('customer_cancel_booking', {
-            'p_booking_id': bookingId,
-            'p_reason': reason,
-          })
-          as Map,
-    ),
-  );
+  Future<CustomerBooking> cancelBooking(String bookingId, String reason) async {
+    final row = await _rpc('customer_cancel_booking', {
+      'p_booking_id': bookingId,
+      'p_reason': reason,
+    });
+    final booking = CustomerBooking.fromJson(
+      Map<String, dynamic>.from(row as Map),
+    );
+    cancellations.value++;
+    return booking;
+  }
+
   Future<Map<String, dynamic>> getReceipt(String bookingId) async =>
       Map<String, dynamic>.from(
         await _rpc('customer_booking_receipt', {'p_booking_id': bookingId})
