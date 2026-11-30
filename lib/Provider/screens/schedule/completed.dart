@@ -154,6 +154,7 @@ class _CompletedScreenState extends State<CompletedScreen> {
         imageUrls.add(_client.storage.from('booking_photos').getPublicUrl(path));
       }
 
+      // 1. 写入完工报告
       await _client.from('booking_completions').insert({
         'booking_id': widget.bookingId,
         'provider_id': widget.providerId,
@@ -161,7 +162,41 @@ class _CompletedScreenState extends State<CompletedScreen> {
         'completion_photos': imageUrls,
       });
 
+      // 2. 更新订单状态为 Completed
       await _service.updateStatus(widget.bookingId, 'Completed');
+
+      // 3. 获取这笔订单的金额，并立刻同步到 provider_earnings
+      final bookingRow = await _client
+          .from('bookings')
+          .select('total_amount, provider_id')
+          .eq('booking_id', widget.bookingId)
+          .maybeSingle();
+
+      if (bookingRow != null) {
+        final providerId = bookingRow['provider_id']?.toString() ?? widget.providerId;
+        final grossAmount = (bookingRow['total_amount'] as num?)?.toDouble() ?? 0.0;
+
+        // 检查是否已经存在收益记录，防止重复插入
+        final existing = await _client
+            .from('provider_earnings')
+            .select('earnings_id')
+            .eq('booking_id', widget.bookingId)
+            .maybeSingle();
+
+        if (existing == null) {
+          const platformFeePercent = 0.10;
+          final platformFee = grossAmount * platformFeePercent;
+
+          await _client.from('provider_earnings').insert({
+            'provider_id': providerId,
+            'booking_id': widget.bookingId,
+            'gross_amount': grossAmount,
+            'platform_fee': platformFee,
+            'payout_status': 'Pending',
+            'created_at': DateTime.now().toUtc().toIso8601String(),
+          });
+        }
+      }
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

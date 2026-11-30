@@ -1499,6 +1499,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         'payout_status': 'Pending',
         'created_at': DateTime.now().toUtc().toIso8601String(),
       });
+
+      debugPrint('Earnings record synced for booking: $bookingId');
     } catch (e) {
       debugPrint('Failed to sync earnings record: $e');
     }
