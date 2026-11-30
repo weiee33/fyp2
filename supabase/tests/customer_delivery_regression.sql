@@ -29,6 +29,12 @@ select public.finish_delivery((job->>'id')::uuid,(job->>'lease_id')::uuid,'retry
 select pg_temp.test_assert('failure has bounded delayed retry',(select state='pending' and attempts=1 and available_at>now() from private.delivery_outbox where id=(select (job->>'id')::uuid from claimed_delivery)));
 select private.customer_event(pg_temp.fixture_id('customer_user'),pg_temp.fpx_booking(),'Booking Update','Booking requested','Fixture only');
 select pg_temp.test_assert('new booking requests also enqueue a phone confirmation',exists(select 1 from private.delivery_outbox where device_id=(select id from private.push_devices where token=repeat('test-device-',8)) and payload->>'title'='Booking requested'));
+select private.customer_event(pg_temp.fixture_id('customer_user'),pg_temp.fpx_booking(),'Booking Update',event_title,'Fixture')
+from (values ('Technician dispatched'),('Technician arrived')) events(event_title);
+select pg_temp.test_assert('dispatch and arrival each enqueue one device alert',
+ (select count(*)=2 and count(distinct payload->>'title')=2 from private.delivery_outbox
+  where device_id=(select id from private.push_devices where token=repeat('test-device-',8))
+  and payload->>'title' in ('Technician dispatched','Technician arrived')));
 delete from auth.sessions where id='dddddddd-0000-4000-8000-000000000001';
 select pg_temp.test_assert('logout revocation removes device and queued alerts',not exists(select 1 from private.push_devices where token=repeat('test-device-',8)) and not exists(select 1 from private.delivery_outbox where id=(select (job->>'id')::uuid from claimed_delivery)));
 select public.gateway_record_payment_delivery('evt_paid_fixture',pg_temp.fpx_attempt(),'cs_test_fixture',18000,'myr','paid','pi_fixture','fpx','customer@example.invalid','https://pay.stripe.com/receipts/payment/fixture');
