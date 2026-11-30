@@ -1,3 +1,6 @@
+-- The installed category writer stores its brand colour alongside the icon.
+alter table public.service_categories add column if not exists color_code text default '#ea580c';
+
 -- Preserve all installed governance decisions and extend only the icon guard.
 do $$
 declare

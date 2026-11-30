@@ -124,8 +124,8 @@ insert into public.admin_profiles(admin_id,user_id,admin_role_level) values
  (pg_temp.fixture_id('staff_profile'),pg_temp.fixture_id('staff_user'),'staff');
 insert into public.customer_profiles(customer_id,user_id)
 values(pg_temp.fixture_id('customer_profile'),pg_temp.fixture_id('customer_user'));
-insert into public.provider_profiles(provider_id,user_id,business_name,business_license)
-values(pg_temp.fixture_id('provider_profile'),pg_temp.fixture_id('provider_user'),'__Admin Regression Services','QA-LICENCE-0001');
+insert into public.provider_profiles(provider_id,user_id,business_name)
+values(pg_temp.fixture_id('provider_profile'),pg_temp.fixture_id('provider_user'),'__Admin Regression Services');
 insert into public.service_categories(category_id,category_name,parent_category_id,color_code) values
  (pg_temp.fixture_id('root_category'),'__Admin Regression Root',null,'#EA580C'),
  (pg_temp.fixture_id('child_category'),'__Admin Regression Child',pg_temp.fixture_id('root_category'),'#EA580C'),
@@ -275,6 +275,16 @@ select public.admin_mutate('certificate_verify',pg_temp.fixture_id('credential_e
 select pg_temp.test_assert('expired credential verification can be revoked',
  (select (c->>'is_verified')::boolean=false from jsonb_array_elements(public.admin_detail('providers',pg_temp.fixture_id('provider_profile'))->'certifications') c where c->>'certification_id'=pg_temp.fixture_id('credential_expired')::text));
 
+select public.admin_mutate('certificate_verify',pg_temp.fixture_id('credential_current'),
+ (select c->>'version' from jsonb_array_elements(public.admin_detail('providers',pg_temp.fixture_id('provider_profile'))->'certifications') c where c->>'certification_id'=pg_temp.fixture_id('credential_current')::text),
+ '{"verified":true,"reason":"Current document checked against fixture"}');
+select pg_temp.test_assert('current credential verification is stored',
+ (select (c->>'is_verified')::boolean from jsonb_array_elements(public.admin_detail('providers',pg_temp.fixture_id('provider_profile'))->'certifications') c where c->>'certification_id'=pg_temp.fixture_id('credential_current')::text));
+select public.admin_mutate('provider_verify',pg_temp.fixture_id('provider_profile'),
+ public.admin_detail('providers',pg_temp.fixture_id('provider_profile'))->>'version',
+ '{"status":"Pending","reason":"Registration awaits further document checks"}');
+select pg_temp.test_assert('provider can return to pending review',
+ public.admin_detail('providers',pg_temp.fixture_id('provider_profile'))->>'verification_status'='Pending');
 -- Admin account and verification changes must affect actual marketplace discovery.
 select public.admin_mutate('provider_verify',pg_temp.fixture_id('provider_profile'),
  public.admin_detail('providers',pg_temp.fixture_id('provider_profile'))->>'version',
