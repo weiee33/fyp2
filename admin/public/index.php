@@ -91,20 +91,8 @@ try {
             }
             $payload['name'] = $categoryName;
 
-            $allowedIcons = [
-                'Icons.build_outlined',
-                'Icons.ac_unit',
-                'Icons.bolt',
-                'Icons.water_drop_outlined',
-                'Icons.cleaning_services_outlined',
-                'Icons.format_paint_outlined',
-                'Icons.local_shipping_outlined',
-                'Icons.grass',
-                'Icons.pest_control_outlined',
-                'Icons.chat_bubble_outline',
-            ];
             $iconOption = trim((string)($_POST['icon_option'] ?? ''));
-            if ($iconOption !== '' && !in_array($iconOption, $allowedIcons, true)) {
+            if ($iconOption !== '' && !preg_match('/^Icons\.[a-z][a-z0-9_]{1,60}$/', $iconOption)) {
                 throw new ApiException(400, 'Choose a valid category icon.');
             }
             $payload['color'] = '#ea580c';
