@@ -26,7 +26,6 @@ class _CompletedScreenState extends State<CompletedScreen> {
   final _client = Supabase.instance.client;
   final _picker = ImagePicker();
 
-  // 用来存储图片及其字节数据
   List<Map<String, dynamic>> _images = [];
   bool _isLoading = false;
 
@@ -104,16 +103,34 @@ class _CompletedScreenState extends State<CompletedScreen> {
       }
     } catch (e) {
       if (!mounted) return;
+      final lang = Localizations.localeOf(context).languageCode;
+      final isZh = lang == 'zh';
+      final isMs = lang == 'ms';
+
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error picking image: $e'), backgroundColor: Colors.red),
+        SnackBar(
+          content: Text(
+              isZh ? '选择图片失败: $e' : (isMs ? 'Gagal memilih gambar: $e' : 'Error picking image: $e')
+          ),
+          backgroundColor: Colors.red,
+        ),
       );
     }
   }
 
   Future<void> _submit() async {
+    final lang = Localizations.localeOf(context).languageCode;
+    final isZh = lang == 'zh';
+    final isMs = lang == 'ms';
+
     if (_notesController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter completion notes.'), backgroundColor: Colors.orange),
+        SnackBar(
+          content: Text(
+              isZh ? '请输入完工报告。' : (isMs ? 'Sila masukkan laporan kerja.' : 'Please enter completion notes.')
+          ),
+          backgroundColor: Colors.orange,
+        ),
       );
       return;
     }
@@ -128,7 +145,6 @@ class _CompletedScreenState extends State<CompletedScreen> {
 
         final path = 'completions/${widget.bookingId}/${DateTime.now().millisecondsSinceEpoch}_${image.name}';
 
-        // 完美兼容 Web 和 手机端的上传方式
         if (kIsWeb) {
           await _client.storage.from('booking_photos').uploadBinary(path, bytes);
         } else {
@@ -149,14 +165,24 @@ class _CompletedScreenState extends State<CompletedScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Job completed successfully!'), backgroundColor: Colors.green),
+          SnackBar(
+            content: Text(
+                isZh ? '工作已成功完成！' : (isMs ? 'Kerja berjaya diselesaikan!' : 'Job completed successfully!')
+            ),
+            backgroundColor: Colors.green,
+          ),
         );
         Navigator.pop(context, true);
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+          SnackBar(
+            content: Text(
+                isZh ? '错误: $e' : (isMs ? 'Ralat: $e' : 'Error: $e')
+            ),
+            backgroundColor: Colors.red,
+          ),
         );
       }
     } finally {
@@ -278,7 +304,6 @@ class _CompletedScreenState extends State<CompletedScreen> {
                   children: [
                     ClipRRect(
                       borderRadius: BorderRadius.circular(8),
-                      // 👇 这里完美兼容 Web 和 手机端的预览
                       child: kIsWeb
                           ? Image.memory(
                         imgMap['bytes'],
