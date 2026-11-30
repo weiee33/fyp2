@@ -424,7 +424,7 @@ class ProviderAvatar extends StatelessWidget {
   const ProviderAvatar({super.key, this.photoUrl, this.size = 48});
   @override
   Widget build(BuildContext context) {
-    AppLanguage.watch(context);
+    final pixels = (size * MediaQuery.devicePixelRatioOf(context)).ceil();
     final fallback = ColoredBox(
       color: CustomerTheme.primarySurface,
       child: Icon(Icons.handyman, color: CustomerTheme.primary, size: size / 2),
@@ -436,6 +436,7 @@ class ProviderAvatar extends StatelessWidget {
             ? Image.network(
                 photoUrl!,
                 fit: BoxFit.cover,
+                cacheWidth: pixels,
                 errorBuilder: (_, __, ___) => fallback,
               )
             : fallback,

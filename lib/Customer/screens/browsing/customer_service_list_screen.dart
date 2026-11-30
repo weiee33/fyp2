@@ -104,6 +104,11 @@ class _CustomerServiceListScreenState extends State<CustomerServiceListScreen> {
     }
   }
 
+  void _submitSearch() {
+    if (_loading && _search.text.trim() == _submittedKeyword) return;
+    _fetch();
+  }
+
   Future<void> _showFilters() async {
     final filters = await showModalBottomSheet<_ServiceFilters>(
       context: context,
@@ -159,14 +164,14 @@ class _CustomerServiceListScreenState extends State<CustomerServiceListScreen> {
                         controller: _search,
                         maxLength: 120,
                         textInputAction: TextInputAction.search,
-                        onSubmitted: (_) => _fetch(),
+                        onSubmitted: (_) => _submitSearch(),
                         decoration: InputDecoration(
                           counterText: '',
                           hintText: trOrNull('Search services or providers'),
                           prefixIcon: const Icon(Icons.search),
                           suffixIcon: IconButton(
                             tooltip: trOrNull('Search services'),
-                            onPressed: () => _fetch(),
+                            onPressed: _submitSearch,
                             icon: const Icon(Icons.arrow_forward),
                           ).agent('Search services'),
                         ),
@@ -218,51 +223,74 @@ class _CustomerServiceListScreenState extends State<CustomerServiceListScreen> {
           Expanded(
             child: CustomerRefresh(
               onRefresh: _fetch,
-              child: ListView(
+              child: CustomScrollView(
                 key: const PageStorageKey('service-results'),
                 physics: customerScrollPhysics(context),
-                padding: const EdgeInsets.all(16),
-                children: [
-                  if (_loading && _services.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.all(48),
-                      child: Center(child: CircularProgressIndicator()),
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                    sliver: SliverList.list(
+                      children: [
+                        if (_loading && _services.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.all(48),
+                            child: Center(child: CircularProgressIndicator()),
+                          ),
+                        if (!_loading &&
+                            _error == null &&
+                            _services.isEmpty) ...[
+                          const SizedBox(height: 56),
+                          const Icon(
+                            Icons.search_off,
+                            size: 56,
+                            color: CustomerTheme.textSecondary,
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            tr('No services match your search.'),
+                            textAlign: TextAlign.center,
+                          ),
+                          Text(
+                            tr('Try a different keyword, city or price range.'),
+                            textAlign: TextAlign.center,
+                          ),
+                          TextButton(
+                            onPressed: _clearFilters,
+                            child: Text(tr('Show all services')),
+                          ),
+                        ],
+                      ],
                     ),
-                  if (!_loading && _error == null && _services.isEmpty) ...[
-                    const SizedBox(height: 56),
-                    const Icon(
-                      Icons.search_off,
-                      size: 56,
-                      color: CustomerTheme.textSecondary,
+                  ),
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    sliver: SliverList.builder(
+                      itemCount: _services.length,
+                      itemBuilder: (_, index) => _serviceCard(_services[index]),
                     ),
-                    const SizedBox(height: 16),
-                    Text(
-                      tr('No services match your search.'),
-                      textAlign: TextAlign.center,
+                  ),
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    sliver: SliverList.list(
+                      children: [
+                        if (_error != null) ...[
+                          Text(tr(_error!), textAlign: TextAlign.center),
+                          TextButton(
+                            onPressed: () => _fetch(more: _services.isNotEmpty),
+                            child: Text(tr('Retry')),
+                          ),
+                        ] else if (_hasMore)
+                          OutlinedButton(
+                            onPressed: _loading
+                                ? null
+                                : () => _fetch(more: true),
+                            child: Text(
+                              tr(_loading ? 'Loading…' : 'Load more services'),
+                            ),
+                          ).agent('Load more services'),
+                      ],
                     ),
-                    Text(
-                      tr('Try a different keyword, city or price range.'),
-                      textAlign: TextAlign.center,
-                    ),
-                    TextButton(
-                      onPressed: _clearFilters,
-                      child: Text(tr('Show all services')),
-                    ),
-                  ],
-                  ..._services.map(_serviceCard),
-                  if (_error != null) ...[
-                    Text(tr(_error!), textAlign: TextAlign.center),
-                    TextButton(
-                      onPressed: () => _fetch(more: _services.isNotEmpty),
-                      child: Text(tr('Retry')),
-                    ),
-                  ] else if (_hasMore)
-                    OutlinedButton(
-                      onPressed: _loading ? null : () => _fetch(more: true),
-                      child: Text(
-                        tr(_loading ? 'Loading…' : 'Load more services'),
-                      ),
-                    ).agent('Load more services'),
+                  ),
                 ],
               ),
             ),
