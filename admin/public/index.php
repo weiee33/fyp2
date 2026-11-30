@@ -85,18 +85,9 @@ try {
         $payload = array_intersect_key($_POST, array_flip(['reason','active','status','verified','name','description','color','parent_id','display_order','decision','subject','amount']));
         foreach ($payload as $value) { if (!is_string($value)) { throw new ApiException(400,'Invalid form data.'); } }
         if ($action === 'category_save') {
-            $allowedIcons = [
-                'Icons.cleaning_services', 'Icons.plumbing', 'Icons.electrical_services',
-                'Icons.ac_unit', 'Icons.handyman', 'Icons.format_paint',
-                'Icons.carpenter', 'Icons.pest_control', 'Icons.grass',
-                'Icons.local_shipping', 'Icons.security', 'Icons.home_repair_service',
-                'Icons.kitchen', 'Icons.water_damage', 'Icons.roofing',
-                'Icons.local_laundry_service', 'Icons.child_care', 'Icons.pets',
-                'Icons.directions_car', 'Icons.computer', 'Icons.build',
-                'Icons.miscellaneous_services',
-            ];
+            require_once dirname(__DIR__).'/src/CategoryIcons.php';
             $iconOption = trim((string)($_POST['icon_option'] ?? ''));
-            if ($iconOption !== '' && !in_array($iconOption, $allowedIcons, true)) {
+            if (!array_key_exists($iconOption, LocalLife\CategoryIcons::OPTIONS) && !in_array($iconOption, LocalLife\CategoryIcons::LEGACY, true)) {
                 throw new ApiException(400, 'Choose a valid category icon.');
             }
             $payload['color'] = '#ea580c';

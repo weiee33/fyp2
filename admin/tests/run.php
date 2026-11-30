@@ -387,6 +387,18 @@ try {
         $entries=logs('/rest/v1/rpc/admin_mutate'); $entry=end($entries);
         assertThat(($entry['body']['payload']['icon_url']??null)==='','Empty icon selection did not forward an empty string.');
     });
+    test('every rendered category icon can be saved',function() use (&$csrf,$record,$version): void {
+        $page = request('GET',['page'=>'categories','new'=>'1']);
+        expectStatus($page,200);
+        assertThat(preg_match('/<select[^>]+name="icon_option"[^>]*>(.*?)<\/select>/s',$page['body'],$select)===1,'Missing category icon selector.');
+        preg_match_all('/<option value="([^"]*)"/',$select[1],$options);
+        assertThat(count($options[1])===11,'Expected eleven offered choices.');
+        foreach ($options[1] as $icon) {
+            expectRedirect(request('POST',['page'=>'categories'],['csrf'=>$csrf,'action'=>'category_save','record_id'=>$record,'version'=>$version,'name'=>'Test category','active'=>'true','display_order'=>'0','icon_option'=>$icon]),'categories');
+            $entries=logs('/rest/v1/rpc/admin_mutate');
+            assertThat(end($entries)['body']['payload']['icon_url']===$icon,'Saved icon differs from the offered value.');
+        }
+    });
     test('unsupported category icon key is rejected before reaching mutation RPC',function() use (&$csrf,$record,$version): void {
         $before=count(logs('/rest/v1/rpc/admin_mutate'));
         expectStatus(request('POST',['page'=>'categories'],['csrf'=>$csrf,'action'=>'category_save','record_id'=>$record,'version'=>$version,'name'=>'Plumbing','icon_option'=>'Icons.invalid_custom_script']),400);

@@ -293,6 +293,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                                                 _categoryIcon(
                                                   category['category_name']
                                                       as String,
+                                                  category['icon_url'] as String?,
                                                 ),
                                                 color: CustomerTheme.primary,
                                                 size: 32,
@@ -542,7 +543,41 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     );
   }
 
-  IconData _categoryIcon(String category) {
+  IconData _categoryIcon(String category, String? storedKey) {
+    const storedIcons = <String, IconData>{
+      'Icons.build_outlined': Icons.build_outlined,
+      'Icons.ac_unit': Icons.ac_unit,
+      'Icons.bolt': Icons.bolt,
+      'Icons.water_drop_outlined': Icons.water_drop_outlined,
+      'Icons.cleaning_services_outlined': Icons.cleaning_services_outlined,
+      'Icons.format_paint_outlined': Icons.format_paint_outlined,
+      'Icons.local_shipping_outlined': Icons.local_shipping_outlined,
+      'Icons.grass': Icons.grass,
+      'Icons.pest_control_outlined': Icons.pest_control_outlined,
+      'Icons.chat_bubble_outline': Icons.chat_bubble_outline,
+      'Icons.cleaning_services': Icons.cleaning_services,
+      'Icons.plumbing': Icons.plumbing,
+      'Icons.electrical_services': Icons.electrical_services,
+      'Icons.handyman': Icons.handyman,
+      'Icons.format_paint': Icons.format_paint,
+      'Icons.carpenter': Icons.carpenter,
+      'Icons.pest_control': Icons.pest_control,
+      'Icons.local_shipping': Icons.local_shipping,
+      'Icons.security': Icons.security,
+      'Icons.home_repair_service': Icons.home_repair_service,
+      'Icons.kitchen': Icons.kitchen,
+      'Icons.water_damage': Icons.water_damage,
+      'Icons.roofing': Icons.roofing,
+      'Icons.local_laundry_service': Icons.local_laundry_service,
+      'Icons.child_care': Icons.child_care,
+      'Icons.pets': Icons.pets,
+      'Icons.directions_car': Icons.directions_car,
+      'Icons.computer': Icons.computer,
+      'Icons.build': Icons.build,
+      'Icons.miscellaneous_services': Icons.miscellaneous_services,
+    };
+    final icon = storedIcons[storedKey];
+    if (icon != null) return icon;
     switch (category.toLowerCase()) {
       case 'plumbing':
         return Icons.water_drop_outlined;
