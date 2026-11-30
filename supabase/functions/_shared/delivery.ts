@@ -45,6 +45,14 @@ export function pushCopy(title: string, language: string): { title: string; body
     title: zh ? '预约已提交' : ms ? 'Tempahan Dihantar' : 'Booking Requested',
     body: zh ? '我们会在服务商回复后通知您。' : ms ? 'Kami akan memaklumkan anda apabila penyedia membalas.' : 'We’ll notify you when the provider responds.',
   };
+  if (title === 'Technician dispatched' || title === 'Technician arrived') {
+    const arrived = title === 'Technician arrived';
+    return {
+      title: arrived ? (zh ? '技术人员已抵达' : ms ? 'Juruteknik telah tiba' : 'Technician arrived')
+        : (zh ? '技术人员已出发' : ms ? 'Juruteknik dalam perjalanan' : 'Technician on the way'),
+      body: zh ? '请打开应用查看预约。' : ms ? 'Buka aplikasi untuk melihat tempahan anda.' : 'Open the app to view your booking.',
+    };
+  }
   if (title === 'Payment verified' || title === 'FPX payment verified') return {
     title: zh ? '付款成功' : ms ? 'Pembayaran Berjaya' : 'Payment Successful',
     body: zh ? '请打开 Local Life Service Assistant 查看收据和预约。' : ms ? 'Buka Local Life Service Assistant untuk resit dan tempahan anda.' : 'Open Local Life Service Assistant to view your receipt and booking.',

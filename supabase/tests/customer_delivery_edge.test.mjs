@@ -113,3 +113,12 @@ test('Firebase assertion is signed with messaging-only scope and a bounded lifet
  },{FIREBASE_SERVICE_ACCOUNT:JSON.stringify(account)});
  assert.deepEqual(await fcmAccess(d),{project:'home-serve-test',token:'short-lived'});
 });
+
+test('dispatch and arrival use distinct localised lock-screen text', () => {
+ for (const language of ['en','ms','zh']) {
+   assert.notEqual(pushCopy('Technician dispatched',language).title,pushCopy('Technician arrived',language).title);
+   assert.notEqual(pushCopy('Technician arrived',language).title,pushCopy('Other',language).title);
+ }
+ assert.equal(pushCopy('Technician dispatched','en').title,'Technician on the way');
+ assert.equal(pushCopy('Technician arrived','en').title,'Technician arrived');
+});
