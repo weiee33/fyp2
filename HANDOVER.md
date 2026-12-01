@@ -152,6 +152,10 @@ The audit found 89 distinct UT/IT/FT/ST/PM/KS IDs. Undefined references: 0. Defi
 
 ## Files for the author
 
-- Word document SHA-256: f1da83ad6414e13ae9120e425a16f5634fd87a83e7fa010e8faeb399a8362b49.
+- Word document SHA-256: a6a348546bb020aa9221d12d54fa693906abc4ccf30319e7dd489bc69fe54a17.
 - Nine new PNGs in docs/report-evidence are embedded in the Word file. The administrative and device images show fixture data. Figures 5.29 and 5.30 are screenshot extracts of actual test-runner output. The report also contains the retained interface evidence.
 - The original Scope Revision DOCX was kept separately. The report may be combined with Chapters 1–4 locally.
+
+## Final document verification
+
+Word paginated the continuous chapters and appendices into 72 pages. All pages were rendered through Word’s page image interface and visually inspected. The submission file passed ZIP integrity and cross-reference checks. All nine evidence PNGs matched embedded images byte for byte. The screenshot privacy pass masked 19 email-like lines in 15 embedded pictures.
