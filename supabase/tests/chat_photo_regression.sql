@@ -9,6 +9,7 @@ select pg_temp.test_assert('photo upload own conversation allowed',private.chat_
 select pg_temp.test_assert('photo malformed path rejected',not private.chat_photo_access('bad/path/file.jpg',true));
 select pg_temp.test_error('photo send requires uploaded object',$$select public.chat_send_photo(pg_temp.chat_id(),(select path from photo_test),(select request_id from photo_test))$$,'P0001');
 insert into storage.objects(bucket_id,name,owner_id,metadata) select 'chat-photos',path,auth.uid()::text,'{"size":128,"mimetype":"image/jpeg"}'::jsonb from photo_test;
+select pg_temp.test_assert('sender can read own unsent photo',exists(select 1 from storage.objects where bucket_id='chat-photos' and name=(select path from photo_test)));
 select pg_temp.login_as('provider_auth','aal1');
 select pg_temp.test_assert('recipient cannot read unsent photo',not exists(select 1 from storage.objects where bucket_id='chat-photos' and name=(select path from photo_test)));
 select pg_temp.login_as('customer_auth','aal1');

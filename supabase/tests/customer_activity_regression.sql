@@ -16,7 +16,9 @@ select public.customer_save_address('Home','Activity fixture one','Kuala Lumpur'
 select public.customer_save_address('Office','Activity fixture two','Kuala Lumpur','Kuala Lumpur','50088',3.15,101.71,false);
 select public.customer_set_default_address((select address_id from public.saved_addresses where address_line='Activity fixture two'));
 select pg_temp.test_assert('default switch keeps one address', (select count(*)=1 from public.saved_addresses where customer_id=pg_temp.fixture_id('customer_profile') and is_default));
-select pg_temp.test_assert('address change is recorded', exists(select 1 from public.notifications where title='Default address changed' and user_id=pg_temp.fixture_id('customer_user')));
+select pg_temp.test_assert('default address selection records the specific change in the customer feed',
+ exists(select 1 from public.notifications where title='Address updated' and event_key='customer.activity'
+ and message='Your default service address was updated.' and user_id=pg_temp.fixture_id('customer_user')));
 select public.customer_delete_address((select address_id from public.saved_addresses where address_line='Activity fixture two'));
 select pg_temp.test_assert('address deletion is recorded',exists(select 1 from public.notifications where title='Address deleted' and user_id=pg_temp.fixture_id('customer_user')));
 select pg_temp.test_assert('deleting default selects replacement',(select count(*)=1 from public.saved_addresses where customer_id=pg_temp.fixture_id('customer_profile') and is_default));
