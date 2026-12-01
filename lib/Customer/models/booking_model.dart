@@ -45,6 +45,47 @@ class CustomerBooking {
       (status == 'Pending' || status == 'Confirmed') &&
       (paymentWindowExpired || appointmentPassed);
   String get displayStatus => needsNewBooking ? 'Expired' : status;
+  bool _reached(String stage) => (data['history'] as List? ?? const [])
+      .whereType<Map>()
+      .any((entry) => entry['status'] == stage);
+  bool get serviceStarted =>
+      data['started_at'] != null || _reached('In-Progress');
+  bool get providerAccepted =>
+      status == 'Confirmed' ||
+      data['accepted_at'] != null ||
+      _reached('Confirmed') ||
+      hasReceipt;
+
+  String? get expiryTitle {
+    if (status == 'Cancelled') {
+      return data['cancellation_reason'] ==
+              'System auto-cancelled: Provider did not accept in time'
+          ? 'Provider did not confirm in time'
+          : null;
+    }
+    if (displayStatus != 'Expired') return null;
+    if (serviceStarted) return 'Service completion overdue';
+    if (hasReceipt) return 'Provider did not start the service in time';
+    if (providerAccepted && paymentWindowExpired) return 'Payment window ended';
+    if (!providerAccepted && appointmentPassed) {
+      return 'Provider did not confirm in time';
+    }
+    return 'Booking expired';
+  }
+
+  String? get expiryMessage => switch (expiryTitle) {
+    'Service completion overdue' =>
+      'The service was started, but completion was not recorded before the booking expired. Contact Help Centre if you need assistance.',
+    'Provider did not start the service in time' =>
+      'The booking expired before the provider recorded a start. Your payment record is available below. Contact Help Centre for help with this booking.',
+    'Payment window ended' =>
+      'The payment deadline passed without a verified payment. Choose a new appointment to book again.',
+    'Provider did not confirm in time' =>
+      'The appointment time passed before the provider confirmed your request. Choose a new appointment to book again.',
+    'Booking expired' => 'This appointment is no longer available.',
+    _ => null,
+  };
+
   bool get canPay =>
       data['can_pay'] == true &&
       !hasReceipt &&

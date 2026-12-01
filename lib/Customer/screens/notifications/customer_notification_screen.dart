@@ -1,3 +1,5 @@
+import '../support/customer_support_screen.dart';
+import '../../services/customer_support_service.dart';
 import '../../models/customer_notification_content.dart';
 import 'package:fyp2/Customer/widgets/customer_scaffold.dart';
 import 'package:fyp2/shared/localization/app_language.dart';
@@ -155,7 +157,18 @@ class _CustomerNotificationScreenState
 
     // Deep-link navigation based on context[cite: 454, 455]
     final link = notification['deep_link']?.toString() ?? '';
-    if (RegExp(r'^chat/[0-9a-fA-F-]{36}$').hasMatch(link)) {
+    final supportId = CustomerNotificationContent.supportId(notification);
+    if (supportId != null) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => CustomerSupportDetailScreen(
+            id: supportId,
+            service: CustomerSupportService(),
+          ),
+        ),
+      );
+    } else if (RegExp(r'^chat/[0-9a-fA-F-]{36}$').hasMatch(link)) {
       await Navigator.push(
         context,
         MaterialPageRoute(
@@ -174,7 +187,7 @@ class _CustomerNotificationScreenState
         context: context,
         builder: (context) => AlertDialog(
           title: Text(
-            tr(notification['title']?.toString() ?? 'Notification'),
+            tr(CustomerNotificationContent.title(notification)),
             style: TextStyle(
               color: CustomerNotificationContent.isSuspension(notification)
                   ? CustomerTheme.danger
@@ -363,8 +376,9 @@ class _CustomerNotificationScreenState
   Widget _buildNotificationCard(Map<String, dynamic> notification) {
     final String id = notification['notification_id'];
     final bool isRead = notification['is_read'] ?? false;
-    final String title = notification['title'] ?? 'Alert';
+    final String title = CustomerNotificationContent.title(notification);
     final String message = CustomerNotificationContent.message(notification);
+    final bookingId = notification['booking_id']?.toString();
     final warning = CustomerNotificationContent.isSuspension(notification);
     final accent = warning ? CustomerTheme.danger : CustomerTheme.primary;
     final String type = notification['notification_type'] ?? 'System';
@@ -486,6 +500,13 @@ class _CustomerNotificationScreenState
                           ],
                         ),
                         const SizedBox(height: 6),
+                        if (bookingId != null && bookingId.length >= 8)
+                          Text(
+                            tr('Booking {0}', [
+                              '#${bookingId.substring(0, 8).toUpperCase()}',
+                            ]),
+                            style: Theme.of(context).textTheme.labelSmall,
+                          ),
                         Text(
                           message,
                           style: TextStyle(

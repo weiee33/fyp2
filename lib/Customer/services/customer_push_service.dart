@@ -1,3 +1,6 @@
+import '../models/customer_notification_content.dart';
+import '../screens/support/customer_support_screen.dart';
+import 'customer_support_service.dart';
 import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -244,19 +247,25 @@ class CustomerPushService with WidgetsBindingObserver {
     try {
       final row = await _client
           .from('notifications')
-          .select('booking_id')
+          .select('booking_id,deep_link')
           .eq('notification_id', id)
           .maybeSingle();
-      if (row?['booking_id'] == null ||
+      if (row == null ||
           !context.mounted ||
           !_active ||
           _client.auth.currentUser?.id != user)
         return;
+      final supportId = CustomerNotificationContent.supportId(row);
+      final bookingId = row['booking_id'] as String?;
+      if (supportId == null && bookingId == null) return;
       await Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => CustomerBookingDetailScreen(
-            bookingId: row!['booking_id'] as String,
-          ),
+          builder: (_) => supportId != null
+              ? CustomerSupportDetailScreen(
+                  id: supportId,
+                  service: CustomerSupportService(),
+                )
+              : CustomerBookingDetailScreen(bookingId: bookingId!),
         ),
       );
     } catch (_) {
