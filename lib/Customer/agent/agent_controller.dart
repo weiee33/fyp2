@@ -204,6 +204,20 @@ class AgentOverlayController extends ChangeNotifier
         return hit.path.any((entry) => identical(entry.target, t.box));
       }).toList();
 
+  static bool isResumeRequest(String text) => const {
+    'continue',
+    'continue your task',
+    'continue the task',
+    'try again',
+    'retry',
+    '继续',
+    '继续任务',
+    '重试',
+    'teruskan',
+    'cuba lagi',
+  }.contains(text.trim().toLowerCase().replaceFirst(RegExp(r'[.!。！]+$'), ''));
+
+  String? _lastGoal;
   Future<void> run(String goal, {bool settleViewport = false}) async {
     if (active || goal.trim().isEmpty || goal.length > 4000) return;
     final user = identity();
@@ -215,6 +229,14 @@ class AgentOverlayController extends ChangeNotifier
       stop('Open AI Agent from the customer navigation bar.');
       return;
     }
+    if (isResumeRequest(goal)) {
+      if (_runUser != user || _lastGoal == null) {
+        stop('Describe the booking or service you want help with.');
+        return;
+      }
+      goal = _lastGoal!;
+    }
+    _lastGoal = goal.trim();
     final epoch = ++_epoch;
     final runId = CustomerTransactionService.newRequestId();
     final deadline = DateTime.now().add(const Duration(minutes: 5));

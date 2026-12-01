@@ -38,6 +38,7 @@ function fixture({
         SUPABASE_URL: "https://fixture.invalid",
         SUPABASE_ANON_KEY: "anon",
         GEMINI_API_KEY: "secret-fixture",
+        GEMINI_AGENT_MODEL: "gemini-3.6-flash",
       })[n],
     fetch: async (url, init) => {
       calls.push({ url, init });
@@ -199,7 +200,7 @@ test("transient recovery backs off, switches model and reserves quota once", asy
 test("quota, key and model errors have distinct customer messages without retries",async()=>{
   for(const [status,pattern] of [[429,/usage limit/],[403,/key was rejected/],[404,/model is unavailable/],[400,/request configuration/]]){
     const d=fixture({upstream:status});const r=await handleVisualAgent(request(),d);
-    assert.match((await r.json()).error,pattern);assert.equal(d.calls.length,3);
+    assert.match((await r.json()).error,pattern);assert.equal(d.calls.length,status===404?4:3);
   }
 });
 test("long Retry-After does not exceed the request deadline",async()=>{
@@ -207,4 +208,28 @@ test("long Retry-After does not exceed the request deadline",async()=>{
   d.sleep=async()=>{slept=true;};
   d.fetch=(url,init)=>url.includes('googleapis')?Promise.resolve(new Response('',{status:503,headers:{'retry-after':'60'}})):original(url,init);
   assert.equal((await handleVisualAgent(request(),d)).status,503);assert.equal(slept,false);
+});
+
+test('database errors and expired runs do not masquerade as quota exhaustion', async () => {
+  for (const [code, status] of [['PGRST202',503],['22023',409],['42501',403]]) {
+    const d = fixture(), original = d.fetch;
+    d.fetch = (url, init) => url.includes('/rpc/')
+      ? Promise.resolve(Response.json({code},{status:400})) : original(url,init);
+    const response = await handleVisualAgent(request(),d);
+    assert.equal(response.status,status);
+    assert.doesNotMatch((await response.json()).error,/limit reached/i);
+  }
+});
+
+test('a too-fast unreserved step waits once and generates only one action', async () => {
+  const d = fixture(), original = d.fetch, delays = [];
+  let reserves = 0;
+  d.sleep = async ms => delays.push(ms);
+  d.fetch = (url, init) => url.includes('/rpc/') && reserves++ === 0
+    ? Promise.resolve(Response.json({code:'P0001',message:'Agent is moving too quickly.'},{status:400}))
+    : original(url,init);
+  const result = await handleVisualAgent(request({...payload,step:2}),d);
+  assert.equal(result.status,200);
+  assert.deepEqual(delays,[1050]);
+  assert.equal(d.calls.filter(c=>c.url.includes('googleapis')).length,1);
 });

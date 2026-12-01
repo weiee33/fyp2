@@ -1,3 +1,4 @@
+import '../../agent/agent_controller.dart';
 import 'package:fyp2/shared/chat/chat_attachments.dart';
 import '../../widgets/customer_dialogs.dart';
 import 'package:fyp2/Customer/widgets/customer_scaffold.dart';
@@ -119,7 +120,27 @@ class _CustomerAiScreenState extends State<CustomerAiScreen>
         setState(() => _error = 'Use AI chat to ask about an attached photo.');
         return;
       }
-      await _startAgent(message);
+      var goal = message;
+      if (AgentOverlayController.isResumeRequest(message)) {
+        final lastGoal = _messages.reversed
+            .where(
+              (row) =>
+                  row['origin'] == 'agent' &&
+                  row['agent_event_kind'] == 'goal' &&
+                  row['role'] == 'user',
+            )
+            .firstOrNull?['content']
+            ?.toString();
+        if (lastGoal == null || lastGoal.isEmpty) {
+          setState(
+            () =>
+                _error = 'Describe the booking or service you want help with.',
+          );
+          return;
+        }
+        goal = lastGoal;
+      }
+      await _startAgent(goal);
       return;
     }
     if (_requestId == null || _retryText != message || _retryMode != _mode) {

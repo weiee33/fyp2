@@ -235,7 +235,7 @@ export async function handleVisualAgent(
     )
       throw new Failure(400, "Invalid agent history.");
     if (p.blocked_bounds !== undefined && (!Array.isArray(p.blocked_bounds) || p.blocked_bounds.length !== 4 || !p.blocked_bounds.every(number) || p.blocked_bounds[0] >= p.blocked_bounds[2] || p.blocked_bounds[1] >= p.blocked_bounds[3])) throw new Failure(400, "Invalid overlay bounds.");
-    const budget = await deps.fetch(
+    const reserveStep = () => deps.fetch(
       `${base}/rest/v1/rpc/customer_ai_visual_budget`,
       {
         method: "POST",
@@ -244,17 +244,31 @@ export async function handleVisualAgent(
         signal: AbortSignal.timeout(8000),
       },
     );
+    let budget = await reserveStep();
     if (!budget.ok) {
-      const error = await read(budget, 12000);
-      throw new Failure(
-        error.code === "42501" ? 403 : 429,
-        error.code === "42501"
-          ? "Customer access required."
-          : "AI Agent limit reached or run expired. Please try again later.",
-      );
+      let error = await read(budget, 12000);
+      // This particular rejection occurs before the step is reserved. Retry it once;
+      // an expired or already-used step must never be replayed.
+      if (error.code === 'P0001' && error.message === 'Agent is moving too quickly.') {
+        await sleep(1050);
+        budget = await reserveStep();
+        error = budget.ok ? {} : await read(budget, 12000);
+      }
+      if (!budget.ok) {
+        if (error.code === '42501') throw new Failure(403, 'Customer access required.');
+        if (error.code === '22023') throw new Failure(409, 'This agent run ended. Start a new task.');
+        if (error.code === 'P0001' && error.message === 'Agent is moving too quickly.')
+          throw new Failure(429, 'The last step is still settling. Please start again shortly.');
+        if (budget.status === 429 || (error.code === 'P0001' && error.message?.includes('usage limit')))
+          throw new Failure(429, 'Agent start limit reached. Wait a minute before retrying. A daily limit also applies.');
+        deps.log?.({event:'visual_agent_budget_unavailable', http_status:budget.status});
+        throw new Failure(503, 'The agent could not check access. Please try again.');
+      }
     }
-    const primary = deps.env("GEMINI_AGENT_MODEL") ?? "gemini-3.6-flash";
-    if (!/^gemini-[a-z0-9.-]+$/.test(primary))
+    const primary = deps.env("GEMINI_AGENT_MODEL") || deps.env("GEMINI_MODEL") || "gemini-3.1-flash-lite";
+    const alternate = [deps.env("GEMINI_MODEL"), deps.env("GEMINI_FALLBACK_MODEL"), "gemini-3.1-flash-lite", "gemini-3.6-flash"]
+      .find(model => model && model !== primary)!;
+    if (![primary, alternate].every(model => /^gemini-[a-z0-9.-]+$/.test(model)))
       throw new Failure(503, "Invalid agent model configuration.");
     const body = {
       systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
@@ -285,7 +299,7 @@ export async function handleVisualAgent(
       },
     };
     if (deps.env('OPENROUTER_API_KEY')) {
-      const generate = createModelRouter(deps, primary, deadline);
+      const generate = createModelRouter(deps, primary, deadline, alternate);
       const context = [{role:'user', parts:[{text:JSON.stringify({goal:p.goal, history:p.history})}]}];
       if (!await withinAppScope(generate, context))
         return json({action:'handoff', rationale:scopeRefusal(p.locale)});
@@ -303,7 +317,7 @@ export async function handleVisualAgent(
       return json(action);
     }
     for (let attempt = 0; attempt < 3; attempt++) {
-      const model = attempt === 1 ? "gemini-3.1-flash-lite" : primary;
+      const model = attempt === 1 ? alternate : primary;
       if (deadline - now() < 1000) throw new Failure(503, "AI Agent took too long to respond. Please try again shortly.");
       let response: Response;
       try {
@@ -336,6 +350,7 @@ export async function handleVisualAgent(
           http_status:response.status, upstream_status:status, reason});
         if (response.status === 429) throw new Failure(429,"Gemini has reached its usage limit. Please try again later.");
         if ([401,403].includes(response.status) || reason.startsWith("API_KEY_")) throw new Failure(503,"The AI key was rejected by Google. Please contact support.");
+        if (response.status === 404 && attempt === 0) continue;
         if (response.status === 404) throw new Failure(503,"The configured AI model is unavailable. Please contact support.");
         if (![408,500,502,503,504].includes(response.status)) throw new Failure(503,"Google rejected the AI request configuration. Please contact support.");
         if (attempt === 2) throw new Failure(503,"AI Agent is temporarily busy. Please try again shortly.");
