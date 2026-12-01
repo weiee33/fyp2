@@ -283,7 +283,14 @@ class _CustomerBookingDetailScreenState
                                   color: const Color(0xFFE5E7EB),
                                 ),
                               ),
-                              child: Text(tr(booking.displayStatus)),
+                              child: Text(
+                                tr(booking.displayStatus),
+                                style: TextStyle(
+                                  color: booking.expiryTitle == null
+                                      ? null
+                                      : CustomerTheme.danger,
+                                ),
+                              ),
                             ),
                             BookingPaymentStatus(
                               booking: booking,
@@ -300,23 +307,24 @@ class _CustomerBookingDetailScreenState
                       ],
                     ),
                     BookingSection(
-                      title: _nextStepTitle(booking),
-                      icon: booking.cancelledAfterPayment
+                      title: booking.expiryTitle ?? _nextStepTitle(booking),
+                      icon: booking.expiryTitle != null
+                          ? Icons.event_busy
+                          : booking.cancelledAfterPayment
                           ? null
                           : booking.paymentStatus == 'Success'
                           ? Icons.check_circle
-                          : booking.needsNewBooking
-                          ? Icons.cancel
                           : Icons.info_outline,
-                      accentColor: booking.cancelledAfterPayment
+                      accentColor:
+                          booking.expiryTitle != null ||
+                              booking.cancelledAfterPayment
                           ? const Color(0xFFB42318)
                           : booking.paymentStatus == 'Success'
                           ? const Color(0xFF157347)
-                          : booking.needsNewBooking
-                          ? const Color(0xFFB42318)
                           : null,
                       children: [
-                        if (_nextStepMessage(booking) case final message?)
+                        if ((booking.expiryMessage ?? _nextStepMessage(booking))
+                            case final message?)
                           Text(tr(message)),
                         if (booking.canPay &&
                             booking.paymentDeadline != null) ...[
@@ -430,7 +438,8 @@ class _CustomerBookingDetailScreenState
                         ),
                       ],
                     ),
-                    if (!booking.hasReview &&
+                    if (booking.expiryTitle == null &&
+                        !booking.hasReview &&
                         !booking.canReview &&
                         booking.paymentStatus == 'Success')
                       BookingSection(
@@ -547,7 +556,6 @@ class _CustomerBookingDetailScreenState
           ? 'Payment refunded'
           : 'Payment received';
     }
-    if (booking.needsNewBooking) return 'Payment is no longer available';
     if (booking.canPay) return 'Provider accepted your booking';
     if (booking.status == 'Pending') return 'Waiting for provider acceptance';
     if (booking.status == 'Cancelled') return 'Booking cancelled';
@@ -560,9 +568,6 @@ class _CustomerBookingDetailScreenState
     }
     if (booking.hasReceipt) {
       return 'View your receipt below for the verified payment record.';
-    }
-    if (booking.needsNewBooking) {
-      return 'This unpaid reservation has expired. The request or payment deadline has passed, or the appointment time is already over. Choose a new available appointment to book again.';
     }
     if (booking.canPay) {
       return null;

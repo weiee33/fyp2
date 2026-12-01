@@ -113,3 +113,12 @@ test('Firebase assertion is signed with messaging-only scope and a bounded lifet
  },{FIREBASE_SERVICE_ACCOUNT:JSON.stringify(account)});
  assert.deepEqual(await fcmAccess(d),{project:'home-serve-test',token:'short-lived'});
 });
+
+test('important customer alerts use event-specific, localised lock-screen copy', () => {
+  for (const event of ['Refund confirmed','Refund failed','Support response','Booking declined',
+      'Provider did not confirm in time','Provider did not start the service in time','Payment window ended']) {
+    assert.equal(pushCopy(event,'en').title,event);
+    assert.equal(new Set(['en','ms','zh'].map(lang=>pushCopy(event,lang).body)).size,3);
+  }
+  assert.doesNotMatch(pushCopy('Refund processing','en').body,/confirmed/);
+});

@@ -183,6 +183,49 @@ void main() {
       },
     );
   }
+  for (final (status, paid, extra, expected) in [
+    (
+      'Expired',
+      true,
+      <String, dynamic>{},
+      'Provider did not start the service in time',
+    ),
+    (
+      'Expired',
+      true,
+      <String, dynamic>{
+        'history': [
+          {'status': 'In-Progress'},
+        ],
+      },
+      'Service completion overdue',
+    ),
+    (
+      'Cancelled',
+      false,
+      <String, dynamic>{
+        'cancellation_reason':
+            'System auto-cancelled: Provider did not accept in time',
+      },
+      'Provider did not confirm in time',
+    ),
+  ]) {
+    testWidgets('booking details explain $expected', (t) async {
+      capture.pixel(t);
+      final data = fixtures.booking(status: status, paid: paid)..addAll(extra);
+      await t.pumpWidget(
+        capture.app(
+          CustomerBookingDetailScreen(
+            bookingId: data['booking_id'],
+            transactions: CustomerTransactionService(rpc: (_, p) async => data),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.text(expected), findsWidgets);
+      expect(find.text('Continue to payment'), findsNothing);
+    });
+  }
   for (final expired in [false, true]) {
     testWidgets('booking detail visual state expired=$expired', (t) async {
       capture.pixel(t);
@@ -205,11 +248,9 @@ void main() {
       await t.pumpAndSettle();
       expect(
         find.text(
-          expired
-              ? 'Payment is no longer available'
-              : 'Provider accepted your booking',
+          expired ? 'Payment window ended' : 'Provider accepted your booking',
         ),
-        findsOneWidget,
+        findsWidgets,
       );
       await capture.proof(t, expired ? 'booking-expired' : 'booking-pay');
       expect(t.takeException(), isNull);

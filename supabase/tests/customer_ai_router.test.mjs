@@ -143,7 +143,7 @@ test('assistant switches after a real tool result without replaying the tool or 
 });
 test('visual agent uses fallback scope guard before generating an off-topic action',async()=>{
  const f=fixture({router:()=>reply('{"decision":"refuse"}')});const original=f.deps.fetch;
- const env={SUPABASE_URL:'https://db.invalid',SUPABASE_ANON_KEY:'anon'};
+ const env={SUPABASE_URL:'https://db.invalid',SUPABASE_ANON_KEY:'anon',OPENROUTER_AGENT_FREE_MODELS:DEFAULT_FREE_MODELS.join(',')};
  const deps={...f.deps,env:n=>env[n]??f.deps.env(n),fetch:async(url,init)=>{
   if(url.endsWith('/auth/v1/user'))return Response.json({id:uid});
   if(url.includes('/rpc/'))return Response.json({});
@@ -152,4 +152,17 @@ test('visual agent uses fallback scope guard before generating an off-topic acti
  const r=await handleVisualAgent(new Request('https://app.invalid',{method:'POST',headers:{Authorization:'Bearer user'},body:JSON.stringify({run_id:rid,step:1,goal:'Buy fruit',locale:'en',screen:'explore',local_choices:false,image:'/9j/AAAA',targets:[],history:[]})}),deps);
  assert.equal(r.status,200);assert.equal((await r.json()).action,'handoff');
  assert.equal(f.calls.filter(x=>x.url.endsWith('/chat/completions')).length,1);
+});
+
+test('visual Agent recovers from a busy primary and text-only fallback with a vision model', async () => {
+  const visual = {...body, contents:[{role:'user',parts:[{inlineData:{mimeType:'image/jpeg',data:'fixture'}}]}], generationConfig:{responseSchema:schema}};
+  const f = fixture({env:{OPENROUTER_AGENT_FREE_MODELS:'vendor/text:free,vendor/vision:free'},
+    models:[meta('vendor/text:free',{architecture:{input_modalities:['text']}}), meta('vendor/vision:free')],
+    gemini:()=>new Response('',{status:503}), router:()=>reply('{"decision":"allow"}')});
+  const generate = createModelRouter(f.deps,'gemini-primary',100000,'gemini-alternate');
+  const result = await generate(visual, 0);
+  assert.equal(result.candidates[0].content.parts[0].text,'{"decision":"allow"}');
+  assert.equal(f.calls.filter(c=>c.url.includes('googleapis')).length,2);
+  assert.equal(f.calls.at(-1).body.model,'vendor/vision:free');
+  assert.equal(f.calls.at(-1).body.messages.at(-1).content[0].type,'image_url');
 });

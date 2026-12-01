@@ -156,11 +156,12 @@ class BookingProgress extends StatelessWidget {
         booking.displayStatus == 'Expired' || booking.status == 'Cancelled';
     final stage = booking.status == 'Completed'
         ? 4
-        : ['In Progress', 'In-Progress'].contains(booking.status)
+        : booking.serviceStarted ||
+              ['In Progress', 'In-Progress'].contains(booking.status)
         ? 3
         : booking.hasReceipt
         ? 2
-        : booking.status == 'Confirmed'
+        : (booking.providerAccepted || booking.status == 'Confirmed')
         ? 1
         : 0;
     return Column(
@@ -215,7 +216,9 @@ class BookingProgress extends StatelessWidget {
           ),
         if (stopped)
           Text(
-            tr("Booking {0}.", [tr(booking.displayStatus)]),
+            booking.expiryTitle == null
+                ? tr("Booking {0}.", [tr(booking.displayStatus)])
+                : tr(booking.expiryTitle!),
             style: const TextStyle(
               color: Color(0xFFB42318),
               fontWeight: FontWeight.w600,

@@ -128,10 +128,10 @@ class _CustomerBookingsScreenState extends State<CustomerBookingsScreen> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                   side: BorderSide(
-                    color: booking.paymentStatus == 'Success'
-                        ? const Color(0xFFB7DFC8)
-                        : booking.displayStatus == 'Expired'
+                    color: booking.expiryTitle != null
                         ? const Color(0xFFF0C2BD)
+                        : booking.paymentStatus == 'Success'
+                        ? const Color(0xFFB7DFC8)
                         : const Color(0xFFE2E5EA),
                   ),
                 ),
@@ -203,7 +203,7 @@ class _CustomerBookingsScreenState extends State<CustomerBookingsScreen> {
                                 ),
                               ),
                             Text(
-                              tr(booking.displayStatus),
+                              tr(booking.expiryTitle ?? booking.displayStatus),
                               style: const TextStyle(
                                 fontSize: 12,
                                 color: Colors.black54,

@@ -53,6 +53,20 @@ Future<void> mount(WidgetTester t, Widget child) async {
 }
 
 void main() {
+  test(
+    'resume prompts retain the task while new instructions remain separate',
+    () {
+      expect(
+        AgentOverlayController.isResumeRequest('Continue your task.'),
+        isTrue,
+      );
+      expect(
+        AgentOverlayController.isResumeRequest('Book a cleaning service'),
+        isFalse,
+      );
+    },
+  );
+
   setUpAll(() async {
     const fontRoot = String.fromEnvironment('FLUTTER_FONT_ROOT');
     if (fontRoot.isNotEmpty) {

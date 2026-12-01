@@ -290,9 +290,8 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                                                 MainAxisAlignment.center,
                                             children: [
                                               Icon(
-                                                _categoryIcon(
-                                                  category['category_name']
-                                                      as String,
+                                                categoryIconForKey(
+                                                  category['icon_url'],
                                                 ),
                                                 color: CustomerTheme.primary,
                                                 size: 32,
@@ -541,20 +540,42 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
       ).agent(provider['business_name'] as String),
     );
   }
-
-  IconData _categoryIcon(String category) {
-    switch (category.toLowerCase()) {
-      case 'plumbing':
-        return Icons.water_drop_outlined;
-      case 'electrical':
-        return Icons.bolt;
-      case 'cleaning':
-        return Icons.cleaning_services;
-      case 'aircon':
-      case 'air-conditioning':
-        return Icons.ac_unit;
-      default:
-        return Icons.home_repair_service_outlined;
-    }
-  }
 }
+
+// Supabase stores the Material icon selected in the category editor.
+IconData categoryIconForKey(Object? key) =>
+    const <String, IconData>{
+      'Icons.plumbing': Icons.plumbing,
+      // The admin water-heater preset uses the heat-pump glyph in Flutter.
+      'Icons.water_heater': Icons.heat_pump,
+      'Icons.electrical_services': Icons.electrical_services,
+      'Icons.lightbulb_outline': Icons.lightbulb_outline,
+      'Icons.smart_toy_outlined': Icons.smart_toy_outlined,
+      'Icons.ac_unit': Icons.ac_unit,
+      'Icons.cleaning_services': Icons.cleaning_services,
+      'Icons.window_outlined': Icons.window_outlined,
+      'Icons.handyman': Icons.handyman,
+      'Icons.home_repair_service': Icons.home_repair_service,
+      'Icons.format_paint': Icons.format_paint,
+      'Icons.foundation': Icons.foundation,
+      'Icons.carpenter': Icons.carpenter,
+      'Icons.pest_control': Icons.pest_control,
+      'Icons.grass': Icons.grass,
+      'Icons.local_shipping': Icons.local_shipping,
+      'Icons.inventory_2_outlined': Icons.inventory_2_outlined,
+      'Icons.kitchen': Icons.kitchen,
+      'Icons.roofing': Icons.roofing,
+      'Icons.water_damage': Icons.water_damage,
+      'Icons.security': Icons.security,
+      'Icons.lock_outline': Icons.lock_outline,
+      'Icons.local_laundry_service': Icons.local_laundry_service,
+      'Icons.pets': Icons.pets,
+      'Icons.directions_car': Icons.directions_car,
+      'Icons.computer': Icons.computer,
+      'Icons.chat_bubble_outline': Icons.chat_bubble_outline,
+      'Icons.build': Icons.build,
+      'Icons.build_outlined': Icons.build_outlined,
+      'Icons.bolt': Icons.bolt,
+      'Icons.water_drop_outlined': Icons.water_drop_outlined,
+    }[key] ??
+    Icons.home_repair_service_outlined;

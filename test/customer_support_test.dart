@@ -67,6 +67,29 @@ class SupportFixture extends CustomerSupportService {
   ];
 }
 
+class PhotoDetailFixture extends SupportFixture {
+  final url = Completer<String>();
+  var loads = 0;
+  var signatures = 0;
+
+  @override
+  Future<List<Map<String, dynamic>>> requests({
+    String? id,
+    int offset = 0,
+  }) async {
+    loads++;
+    final rows = await super.requests(id: id, offset: offset);
+    rows.single['attachment_paths'] = ['fixture-photo'];
+    return rows;
+  }
+
+  @override
+  Future<String> photoUrl(String path) {
+    signatures++;
+    return url.future;
+  }
+}
+
 void main() {
   late Uint8List fixturePhoto;
   setUpAll(() async {
@@ -112,6 +135,12 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
+    expect(find.byType(SelectableText), findsNothing);
+    expect(find.byType(RefreshIndicator), findsNothing);
+    expect(find.byTooltip('Refresh'), findsOneWidget);
+    await t.drag(find.byType(ListView), const Offset(0, 250));
+    await t.pumpAndSettle();
+    expect(find.text('Refund reference: re_test'), findsOneWidget);
     expect(find.text('Refund status'), findsOneWidget);
     expect(find.text('Succeeded · RM 40.00'), findsOneWidget);
     expect(find.text('Refund reference: re_test'), findsOneWidget);
@@ -123,6 +152,34 @@ void main() {
     expect(find.text('Support response'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
+
+  testWidgets(
+    'dragging a photo request keeps its layout and refresh is explicit',
+    (t) async {
+      capture.pixel(t);
+      final service = PhotoDetailFixture();
+      await t.pumpWidget(
+        capture.app(
+          CustomerSupportDetailScreen(id: 'ticket-1', service: service),
+        ),
+      );
+      await t.pump();
+      final photo = find.byKey(const ValueKey('fixture-photo'));
+      final before = t.getSize(photo);
+      await t.drag(find.byType(ListView), const Offset(0, 280));
+      await t.pump();
+      expect(service.loads, 1);
+      service.url.completeError(
+        const FormatException('fixture photo unavailable'),
+      );
+      await t.pumpAndSettle();
+      expect(t.getSize(photo), before);
+      await t.tap(find.byTooltip('Refresh'));
+      await t.pumpAndSettle();
+      expect(service.loads, 2);
+      expect(service.signatures, 1);
+    },
+  );
 
   test('lost final response recovers ticket without uploading again', () async {
     var submitted = false, uploads = 0, submissions = 0;
