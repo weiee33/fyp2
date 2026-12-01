@@ -43,6 +43,11 @@ select pg_temp.test_error('cannot finish before Auth removal',$$select public.cu
 -- Simulate the Auth Admin API's deletion inside this transaction; never delete a real user.
 delete from auth.users where id=pg_temp.ux_id('auth');
 select public.customer_delete_finish(pg_temp.ux_id('auth'));
+select pg_temp.test_error('deleted email cannot register during the reuse restriction',
+ $$insert into auth.users(id,email) values(gen_random_uuid(),pg_temp.ux_id('auth')||'@example.invalid')$$,'P0001');
+-- Advance only this fixture to the far side of its reuse restriction.
+update private.customer_email_cooldowns set expires_at=clock_timestamp()-interval '1 minute'
+where email_fingerprint=private.customer_email_fingerprint(pg_temp.ux_id('auth')||'@example.invalid');
 select pg_temp.test_assert('Auth user removed',not exists(select 1 from auth.users where id=pg_temp.ux_id('auth')));
 insert into auth.users(id,instance_id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values(gen_random_uuid(),'00000000-0000-0000-0000-000000000000','authenticated','authenticated',pg_temp.ux_id('auth')||'@example.invalid','',now(),'{"provider":"email","providers":["email"]}','{"role":"customer"}',now(),now());
