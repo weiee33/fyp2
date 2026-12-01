@@ -5,7 +5,7 @@ $detailQuery=LocalLife\Workspace::filters($_GET)+($recordId?['id'=>$recordId]:['
 $providerTicket=($record['source'] ?? '')==='provider';
 if ($providerTicket) $detailQuery['source']='provider';
 $detailAction=url($page,$detailQuery);
-$detailHeading=$page==='categories'?($record?'Edit category':'New category'):($page==='providers'?($record['business_name'] ?? 'Provider'):(['users'=>'Account','bookings'=>'Booking','reviews'=>'Review','disputes'=>'Support request','refunds'=>'Refund','payouts'=>'Withdrawal Request'][$page] ?? 'Record Details'));
+$detailHeading=$page==='categories'?($record?'Edit category':'New category'):($page==='providers'?($record['business_name'] ?? 'Provider'):(['users'=>'Account','completions'=>'Completion proof','bookings'=>'Booking','reviews'=>'Review','disputes'=>'Support request','refunds'=>'Refund','payouts'=>'Withdrawal Request'][$page] ?? 'Record Details'));
 ?>
 <dialog open id="record-detail" class="record-dialog <?= $page==='refunds'?'refund-dialog':'' ?>" aria-labelledby="detail-title" data-record-dialog data-record-id="<?= e($recordId) ?>" data-recovery="<?= e(json_encode($formRecovery ?? [],JSON_THROW_ON_ERROR)) ?>">
 <div class="record-heading"><div><h2 id="detail-title" tabindex="-1"><?= e($detailHeading) ?></h2><?php if($recordId): ?><span class="record-id"><?= e(substr($recordId,0,8)) ?></span><?php endif; ?></div><a class="icon-button" data-close-record href="<?= e($closeUrl) ?>" aria-label="Close details">&times;</a></div>
@@ -20,6 +20,50 @@ $detailHeading=$page==='categories'?($record?'Edit category':'New category'):($p
     <div class="detail-grid"><div><h3>Business profile</h3><dl class="detail-list"><?php viewPair('Owner',$record['full_name']);viewPair('Email',$record['email']);viewPair('Business licence',$record['business_license']);viewPair('Location',trim(($record['city'] ?? '').', '.($record['region'] ?? ''),', '));viewPair('Experience',($record['years_experience'] ?? 0).' years');viewPair('Service radius',($record['service_radius_km'] ?? 0).' km');viewPair('Customer rating',($record['overall_rating'] ?? 0).' / 5 · '.($record['total_reviews'] ?? 0).' reviews'); ?></dl><p class="preserve-text muted"><?= e($record['bio'] ?? '') ?></p></div><div><h3>Verification decision</h3><p class="section-note">Current status: <?= badge($record['verification_status']) ?></p><?php if(!empty($record['rejection_reason'])): ?><div class="notice notice-warning"><?= e($record['rejection_reason']) ?></div><?php endif; ?><form method="post" action="<?= e($detailAction) ?>" class="stack-form"><?= viewFields('provider_verify',$recordId,$version) ?><div><label for="provider-status">Decision</label><select name="status" id="provider-status" required><option value="">Choose a decision</option><option value="Verified">Approve provider</option><option value="Rejected">Reject application</option><option value="Pending">Return to pending review</option></select></div><?php viewReason('provider-reason','Review notes / reason'); ?><p class="field-note">Review the licence or a current verified credential before approval.</p><button class="button button-primary">Save verification decision</button></form></div></div>
     <h3 class="section-divider">Credentials & certifications</h3><?php if(empty($record['certifications'])): ?><div class="inline-empty">No credentials have been submitted by this provider.</div><?php else: ?><div class="credential-grid"><?php foreach($record['certifications'] as $certificate): $expired=!empty($certificate['expiry_date']) && $certificate['expiry_date']<date('Y-m-d'); ?><article class="credential-card"><div class="credential-heading"><?= viewIcon('shield') ?><h4><?= e($certificate['certification_name']) ?></h4><?= badge($expired?'Expired':($certificate['is_verified']?'Verified':'Unverified')) ?></div><dl class="detail-list"><?php viewPair('Issuer',$certificate['issuer']);viewPair('Expires',$certificate['expiry_date']?localDate($certificate['expiry_date'],'d M Y'):'No expiry supplied'); ?></dl><?php if(!empty($certificate['file_url'])): ?><a class="text-link" href="<?= e(url('document',['id'=>$certificate['certification_id']])) ?>" target="_blank" rel="noopener noreferrer">Open credential document ↗</a><?php else: ?><span class="muted">No document supplied</span><?php endif; ?><?php if($certificate['is_verified'] || (!$expired && !empty($certificate['file_url']))): ?><form method="post" action="<?= e($detailAction) ?>" class="stack-form credential-form"><?= viewFields('certificate_verify',$certificate['certification_id'],$certificate['version']) ?><input type="hidden" name="verified" value="<?= $certificate['is_verified']?'false':'true' ?>"><?php viewReason('cert-reason-'.$certificate['certification_id'],'Document review notes'); ?><button class="button button-secondary button-small"><?= $certificate['is_verified']?'Remove verification':'Verify credential' ?></button></form><?php else: ?><p class="field-note">A current credential document is required before verification.</p><?php endif; ?></article><?php endforeach; ?></div><?php endif; ?>
     <div class="detail-grid section-divider"><div><h3>Working hours</h3><?php if(empty($record['hours'])): ?><p class="muted">Working hours have not been supplied.</p><?php else: ?><dl class="detail-list"><?php $days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];foreach($record['hours'] as $hour): viewPair($days[(int)$hour['day_of_week']] ?? 'Day '.$hour['day_of_week'],$hour['is_active']?substr((string)$hour['start_time'],0,5).'–'.substr((string)$hour['end_time'],0,5):'Closed');endforeach; ?></dl><?php endif; ?></div><div><h3>Portfolio</h3><?php if(empty($record['portfolio'])): ?><p class="muted">No portfolio items supplied.</p><?php else: ?><?php foreach($record['portfolio'] as $portfolio): ?><article class="portfolio-item"><strong><?= e($portfolio['title']) ?></strong><p><?= e($portfolio['description']) ?></p><?php viewSafeLink($portfolio['image_url'],'View portfolio image'); ?></article><?php endforeach; ?><?php endif; ?></div></div>
+<?php elseif($page==='completions'): ?>
+    <div class="detail-grid">
+        <div>
+            <h3>Completion details</h3>
+            <dl class="detail-list">
+                <?php viewPair('Provider', $record['provider_name'] ?? 'Unknown Provider'); ?>
+                <?php viewPair('Service', ($record['service_name'] ?? '') !== '' ? $record['service_name'] : '—'); ?>
+                <?php viewPair('Submitted', localDate($record['created_at'], 'd M Y H:i')); ?>
+                <?php viewPair('Scheduled', !empty($record['scheduled_datetime']) ? localDate($record['scheduled_datetime'], 'd M Y H:i') : '—'); ?>
+                <?php viewPair('Address', ($record['customer_address'] ?? '') !== '' ? $record['customer_address'] : '—'); ?>
+                <?php if ($record['total_amount'] !== null): viewPair('Booking amount', money($record['total_amount'])); endif; ?>
+            </dl>
+            <?php if (!empty($record['booking_id'])): ?>
+                <p><a class="text-link" href="<?= e(url('bookings', ['id' => $record['booking_id']])) ?>">View linked booking →</a></p>
+            <?php endif; ?>
+        </div>
+        <div>
+            <h3>Completion notes</h3>
+            <?php if (trim((string)($record['completion_notes'] ?? '')) !== ''): ?>
+                <div class="info-card">
+                    <p class="preserve-text"><?= e($record['completion_notes']) ?></p>
+                </div>
+            <?php else: ?>
+                <p class="muted">No written completion notes supplied.</p>
+            <?php endif; ?>
+        </div>
+    </div>
+    <h3 class="section-divider">Completion photos</h3>
+    <?php $photos = is_array($record['completion_photos'] ?? null) ? $record['completion_photos'] : []; ?>
+    <?php if (empty($photos)): ?>
+        <div class="inline-empty">No completion photos have been uploaded for this booking.</div>
+    <?php else: ?>
+        <div class="credential-grid">
+            <?php foreach ($photos as $index => $photoUrl): ?>
+                <article class="credential-card">
+                    <div class="credential-heading">
+                        <?= viewIcon('eye') ?>
+                        <h4>Photo <?= (int)$index + 1 ?></h4>
+                    </div>
+                    <?php viewSafeLink($photoUrl, 'Open full photo'); ?>
+                </article>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
 <?php elseif($page==='categories'): ?>
     <?php
         $presetIcons = [

@@ -51,6 +51,7 @@ $navigation = [
     'disputes'=>['Disputes','alert'],
     'refunds'=>['Refund requests','wallet'],
     'payouts'=>['Payout Management','wallet'],
+    'completions'=>['Provider completion','check'],
     'analytics'=>['Analytics & reports','chart'],
     'audit'=>['Audit trail','history']
 ];
