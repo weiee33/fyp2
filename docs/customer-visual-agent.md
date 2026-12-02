@@ -29,6 +29,8 @@ Every actionable widget is registered as a click, input or handoff capability. D
 
 The app stops on physical touch outside the agent panel, Stop, app backgrounding, account change, unsupported screen, invalid action, timeout or loop limit. A late network response cannot resume a cancelled run. A request already received by the server may still complete and consume its reserved step. The user can inspect and confirm the prepared form using the usual app controls.
 
+If the configured vision routes are unavailable, the gateway can send the goal, recent history and visible control labels to the configured free text models. This request excludes the screenshot. It can select a registered click or input target by index, ask for clarification or hand control to the customer. The server resolves the index against the current frame and refuses protected or unknown controls. Both routes share the same step reservation and deadline.
+
 ## Motion and accessibility
 
 The independent `CustomPainter` uses animation listenables, a sweep gradient and isolated repaint boundary; business pages are not rebuilt for each border frame. Thinking uses a six-second breathing cycle; execution uses a faster three-second flow. Idle fades the border out. Cursor arrival produces a visual ripple and optional selection haptic. Reduced-motion settings disable continuous animation and shorten cursor transitions. The Stop control respects top safe-area padding and is excluded from agent targets.
