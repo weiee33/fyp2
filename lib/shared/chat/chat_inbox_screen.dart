@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import '../../Customer/screens/browsing/customer_provider_detail_screen.dart'
     show ProviderAvatar;
 import 'package:fyp2/Customer/widgets/customer_scaffold.dart';
