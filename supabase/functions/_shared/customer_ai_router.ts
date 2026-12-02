@@ -16,6 +16,9 @@ export class ModelFailure extends Error {
     this.status = status;
   }
 }
+// Only exhaustion of eligible routes permits an alternative input representation.
+export class NoModelAvailable extends ModelFailure {}
+
 const states = new WeakMap<typeof fetch, {
   catalogue?: { until: number; models: any[] };
   cooldown: Map<string, number>;
@@ -149,24 +152,30 @@ function compatible(model: any, body: any): boolean {
 }
 
 /** One router per turn, shared isolate cooldowns. No database writes happen here. */
-export function createModelRouter(deps: Dependencies, primary: string, deadline: number) {
-  const models = freeModelList(deps.env('OPENROUTER_FREE_MODELS'));
+export function createModelRouter(deps: Dependencies, primary: string, deadline: number, alternateGemini?: string) {
+  const models = alternateGemini
+    ? freeModelList(deps.env('OPENROUTER_AGENT_FREE_MODELS') ??
+        'nvidia/nemotron-3.5-super-vl:free,particle-ai/particle-1:free')
+    : freeModelList(deps.env('OPENROUTER_FREE_MODELS'));
   const key = deps.env('OPENROUTER_API_KEY'), geminiKey = deps.env('GEMINI_API_KEY');
-  if (!key || !/^gemini-[a-z0-9.-]+$/.test(primary)) throw new ModelFailure();
+  if (!key || !/^gemini-[a-z0-9.-]+$/.test(primary) || (alternateGemini && !/^gemini-[a-z0-9.-]+$/.test(alternateGemini))) throw new ModelFailure();
   const now = deps.now ?? Date.now;
   let state = states.get(deps.fetch);
   if (!state) { state = {cooldown: new Map()}; states.set(deps.fetch, state); }
   const shared = state;
-  let selected = geminiKey ? primary : models[0], requests = 0, geminiAbandoned = !geminiKey;
+  const googleModels = geminiKey ? [primary, ...(alternateGemini ? [alternateGemini] : [])] : [];
+  const failedModels = new Set<string>();
+  let selected = geminiKey ? primary : models[0], requests = 0;
   const available = (name: string) => (shared.cooldown.get(name) ?? 0) <= now();
   const cool = (name: string, delay: number) => shared.cooldown.set(name, now() + Math.max(30000, delay));
   return async (body: Record<string, unknown>, _round: number): Promise<any> => {
-    const order = [...new Set([selected, ...models])].filter(x => x !== primary || !geminiAbandoned);
+    const order = [...new Set([selected, ...googleModels, ...models])].filter(x => !failedModels.has(x));
     for (const model of order) {
       if (!available(model)) continue;
       const router = model.includes('/');
       if (router && !available('openrouter')) continue;
-      if (deadline - now() < 1500 || requests >= 12) throw new ModelFailure();
+      if (deadline - now() < 1500) throw new NoModelAvailable();
+      if (requests >= 12) throw new ModelFailure();
       if (router) {
         if (!shared.catalogue || shared.catalogue.until <= now()) {
           try {
@@ -200,7 +209,7 @@ export function createModelRouter(deps: Dependencies, primary: string, deadline:
       } catch (e) {
         if (!(e instanceof Error) || !['TimeoutError', 'AbortError', 'TypeError'].includes(e.name)) throw e;
         cool(model, 30000);
-        if (!router) geminiAbandoned = true;
+        if (!router) failedModels.add(model);
         deps.log?.({event: 'ai_model_transport', model, reason: e.name});
         continue;
       }
@@ -220,12 +229,12 @@ export function createModelRouter(deps: Dependencies, primary: string, deadline:
       const delay = header ? (/^\d+(\.\d+)?$/.test(header) ? Number(header) * 1000 : Date.parse(header) - now()) : 30000;
       const boundedDelay = Number.isFinite(delay) ? Math.max(30000, delay) : 30000;
       cool(model, boundedDelay);
-      if (!router) geminiAbandoned = true;
+      if (!router) failedModels.add(model);
       // A platform quota/key/balance error affects every OpenRouter model. Only
       // explicit provider rate limits permit trying another model on that account.
       if (router && ([401, 402].includes(r.status) ||
         r.status === 429 && !error?.metadata?.provider_code)) cool('openrouter', boundedDelay);
     }
-    throw new ModelFailure();
+    throw new NoModelAvailable();
   };
 }

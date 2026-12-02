@@ -2,6 +2,8 @@
 declare(strict_types=1);
 namespace LocalLife;
 
+use Throwable;
+
 final class Workspace
 {
     public static function filters(array $query): array
@@ -15,6 +17,40 @@ final class Workspace
 
     public static function resource(SupabaseClient $api, string $page, array $query): array
     {
+        if ($page === 'completions') {
+            $data = $api->rpc('admin_list_booking_completions', [
+                'p_search' => mb_substr((string)($query['q'] ?? ''), 0, 100),
+                'p_status_filter' => (string)($query['status'] ?? ''),
+                'p_page_number' => max(1, (int)($query['p'] ?? 1)),
+            ]);
+
+            $detail = null;
+            if (!empty($query['id'])) {
+                $targetId = Security::uuid((string)$query['id']);
+                foreach (($data['items'] ?? []) as $item) {
+                    if (($item['id'] ?? '') === $targetId) {
+                        $detail = $item;
+                        break;
+                    }
+                }
+                if ($detail === null) {
+                    $single = $api->rpc('admin_list_booking_completions', [
+                        'p_search' => $targetId,
+                        'p_status_filter' => '',
+                        'p_page_number' => 1,
+                    ]);
+                    foreach (($single['items'] ?? []) as $item) {
+                        if (($item['id'] ?? '') === $targetId) {
+                            $detail = $item;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            return [$data, $detail, []];
+        }
+
         if ($page === 'payouts') {
             try {
                 $data = $api->rpc('admin_list_provider_earnings', [
@@ -35,7 +71,6 @@ final class Workspace
                 );
                 $data['cashouts'] = is_array($cashouts) ? $cashouts : [];
                 
-                // Extract all provider_ids from both lists
                 $providerIds = [];
                 if (!empty($data['cashouts'])) {
                     $providerIds = array_merge($providerIds, array_column($data['cashouts'], 'provider_id'));
@@ -64,10 +99,8 @@ final class Workspace
                             }
                         }
                     } catch (Throwable $e) {
-                        // silently ignore
                     }
 
-                    // Merge names into cashouts
                     if (!empty($data['cashouts'])) {
                         foreach ($data['cashouts'] as &$c) {
                             if (isset($profileMap[$c['provider_id']])) {
@@ -77,7 +110,6 @@ final class Workspace
                         unset($c);
                     }
                     
-                    // Merge names into earnings items
                     if (!empty($data['items'])) {
                         foreach ($data['items'] as &$item) {
                             if (isset($profileMap[$item['provider_id']])) {

@@ -23,6 +23,22 @@ class PreferredHome extends fixtures.HomeFixture {
 }
 
 void main() {
+  test(
+    'Explore renders saved category keys regardless of the category name',
+    () {
+      expect(
+        categoryIconForKey('Icons.window_outlined'),
+        Icons.window_outlined,
+      );
+      expect(categoryIconForKey('Icons.water_heater'), Icons.heat_pump);
+      expect(categoryIconForKey('Icons.roofing'), Icons.roofing);
+      expect(categoryIconForKey(null), Icons.home_repair_service_outlined);
+      expect(
+        categoryIconForKey('future-icon'),
+        Icons.home_repair_service_outlined,
+      );
+    },
+  );
   late SupabaseClient client;
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});

@@ -29,6 +29,8 @@ Every actionable widget is registered as a click, input or handoff capability. D
 
 The app stops on physical touch outside the agent panel, Stop, app backgrounding, account change, unsupported screen, invalid action, timeout or loop limit. A late network response cannot resume a cancelled run. A request already received by the server may still complete and consume its reserved step. The user can inspect and confirm the prepared form using the usual app controls.
 
+If the configured vision routes are unavailable, the gateway can send the goal, recent history and visible control labels to the configured free text models. This request excludes the screenshot. It can select a registered click or input target by index, ask for clarification or hand control to the customer. The server resolves the index against the current frame and refuses protected or unknown controls. Both routes share the same step reservation and deadline.
+
 ## Motion and accessibility
 
 The independent `CustomPainter` uses animation listenables, a sweep gradient and isolated repaint boundary; business pages are not rebuilt for each border frame. Thinking uses a six-second breathing cycle; execution uses a faster three-second flow. Idle fades the border out. Cursor arrival produces a visual ripple and optional selection haptic. Reduced-motion settings disable continuous animation and shorten cursor transitions. The Stop control respects top safe-area padding and is excluded from agent targets.
@@ -43,7 +45,7 @@ The orange panel can be dragged by its header, can be resized using its lower-ri
 
 ## Model and deployment
 
-The former `google_generative_ai` client SDK is deprecated. This project keeps the Gemini key in the existing authenticated server gateway instead of introducing that SDK or embedding a key in the APK. The default model is `gemini-3.6-flash`, overrideable with `GEMINI_AGENT_MODEL`; the bounded transient-failure fallback is `gemini-3.1-flash-lite`. Gemini 1.5 Pro is not hardcoded. This implementation uses the current Gemini REST `generateContent` vision/JSON API, not Google's separate Computer Use tool protocol.
+The former `google_generative_ai` client SDK is deprecated. This project keeps the Gemini key in the existing authenticated server gateway instead of introducing that SDK or embedding a key in the APK. The visual Agent uses `GEMINI_AGENT_MODEL` when set, otherwise the chat model in `GEMINI_MODEL`. It tries a distinct Gemini fallback for temporary outages. With OpenRouter configured, `OPENROUTER_AGENT_FREE_MODELS` selects the Agent's free-model allow-list separately from Chat. The defaults are `nvidia/nemotron-3.5-super-vl:free` and `particle-ai/particle-1:free`. The router checks current image and structured-output support for screenshot requests and keeps the zero-price and data-collection restrictions. This implementation uses the current Gemini REST `generateContent` vision/JSON API, not Google's separate Computer Use tool protocol.
 
 References: [Google migration guidance](https://firebase.google.com/docs/ai-logic/migrate-from-google-ai-client-sdks), [Gemini models](https://ai.google.dev/gemini-api/docs/models).
 

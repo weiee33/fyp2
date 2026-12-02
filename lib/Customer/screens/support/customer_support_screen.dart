@@ -567,6 +567,7 @@ class CustomerSupportDetailScreen extends StatefulWidget {
 }
 
 class _DetailState extends State<CustomerSupportDetailScreen> {
+  bool _refreshing = false;
   Map<String, dynamic>? _row;
   String? _error;
   @override
@@ -576,6 +577,8 @@ class _DetailState extends State<CustomerSupportDetailScreen> {
   }
 
   Future<void> _load() async {
+    if (_refreshing) return;
+    _refreshing = true;
     try {
       final rows = await widget.service.requests(id: widget.id);
       if (mounted) {
@@ -586,6 +589,8 @@ class _DetailState extends State<CustomerSupportDetailScreen> {
       }
     } catch (e) {
       if (mounted) setState(() => _error = CustomerDialogs.errorMessage(e));
+    } finally {
+      _refreshing = false;
     }
   }
 
@@ -598,6 +603,7 @@ class _DetailState extends State<CustomerSupportDetailScreen> {
       body: CustomerRefresh(
         onRefresh: _load,
         child: ListView(
+          physics: customerScrollPhysics(context),
           padding: const EdgeInsets.all(20),
           children: [
             if (_error != null)
@@ -648,7 +654,7 @@ class _DetailState extends State<CustomerSupportDetailScreen> {
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(height: 16),
-                    SelectableText(row['description'] as String),
+                    Text(row['description'] as String),
                     if (row['booking_id'] != null) ...[
                       const SizedBox(height: 16),
                       Text(
@@ -688,7 +694,7 @@ class _DetailState extends State<CustomerSupportDetailScreen> {
                       ),
                       if (refund['gateway_reference'] != null) ...[
                         const SizedBox(height: 8),
-                        SelectableText(
+                        Text(
                           '${tr('Refund reference')}: ${refund['gateway_reference']}',
                         ),
                       ],
@@ -702,13 +708,13 @@ class _DetailState extends State<CustomerSupportDetailScreen> {
                 ),
                 const SizedBox(height: 16),
               ],
-              for (final path in (row['attachment_paths'] as List? ?? []))
+              for (final path
+                  in (row['attachment_paths'] as List? ?? const [])
+                      .whereType<String>())
                 Padding(
+                  key: ValueKey(path),
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: _SupportPhoto(
-                    path: path as String,
-                    service: widget.service,
-                  ),
+                  child: _SupportPhoto(path: path, service: widget.service),
                 ),
               SupportCard(
                 child: Column(
@@ -747,7 +753,7 @@ class _DetailState extends State<CustomerSupportDetailScreen> {
                     ),
                     if ((row['resolution'] as String?)?.trim().isNotEmpty ==
                         true)
-                      SelectableText(
+                      Text(
                         row['resolution'] as String,
                         style: const TextStyle(height: 1.5),
                       )
@@ -782,35 +788,66 @@ class _SupportPhoto extends StatefulWidget {
   State<_SupportPhoto> createState() => _SupportPhotoState();
 }
 
-class _SupportPhotoState extends State<_SupportPhoto> {
+class _SupportPhotoState extends State<_SupportPhoto>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
   late Future<String> _url = widget.service.photoUrl(widget.path);
   @override
-  Widget build(BuildContext context) => FutureBuilder<String>(
-    future: _url,
-    builder: (context, snapshot) {
-      final retry = TextButton.icon(
-        onPressed: () =>
-            setState(() => _url = widget.service.photoUrl(widget.path)),
-        icon: const Icon(Icons.refresh),
-        label: Text(tr('Retry photo')),
-      );
-      if (snapshot.hasError) return retry;
-      if (!snapshot.hasData) {
-        return const SizedBox(
-          height: 120,
-          child: Center(child: CircularProgressIndicator()),
-        );
-      }
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(18),
-        child: Image.network(
-          snapshot.data!,
-          fit: BoxFit.contain,
-          errorBuilder: (_, e, s) => retry,
-        ),
-      );
-    },
-  );
+  Widget build(BuildContext context) {
+    super.build(context);
+    return AspectRatio(
+      aspectRatio: 4 / 3,
+      child: FutureBuilder<String>(
+        future: _url,
+        builder: (context, snapshot) {
+          final retry = TextButton.icon(
+            onPressed: () =>
+                setState(() => _url = widget.service.photoUrl(widget.path)),
+            icon: const Icon(Icons.refresh),
+            label: Text(tr('Retry photo')),
+          );
+          if (snapshot.hasError) return retry;
+          if (!snapshot.hasData) {
+            return const SizedBox(
+              height: 120,
+              child: Center(child: CircularProgressIndicator()),
+            );
+          }
+          final image = Image.network(
+            snapshot.data!,
+            fit: BoxFit.contain,
+            errorBuilder: (_, e, s) => retry,
+          );
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: InkWell(
+              onTap: () => showDialog<void>(
+                context: context,
+                builder: (context) => Dialog.fullscreen(
+                  child: Scaffold(
+                    appBar: AppBar(title: Text(tr('Support Request'))),
+                    body: Center(
+                      child: InteractiveViewer(
+                        maxScale: 4,
+                        child: Image.network(
+                          snapshot.data!,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, e, s) =>
+                              Text(tr('Photo unavailable')),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              child: image,
+            ),
+          );
+        },
+      ),
+    );
+  }
 }
 
 class SupportCard extends StatelessWidget {

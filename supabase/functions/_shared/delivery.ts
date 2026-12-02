@@ -38,7 +38,103 @@ export async function fcmAccess(deps: Dependencies): Promise<{ project: string; 
   return { project: account.project_id, token: body.access_token };
 }
 
+// Only fixed application copy is allowed on the lock screen.
+const customerAlerts: Record<string, { en: string[]; zh: string[]; ms: string[] }> = {
+  "Booking expired": {
+    en: ["Booking expired", "This appointment is no longer available."],
+    zh: ["预约已过期", "此预约时段已失效。"],
+    ms: ["Tempahan tamat tempoh", "Janji temu ini tidak lagi tersedia."],
+  },
+  "Provider did not confirm in time": {
+    en: ["Provider did not confirm in time", "The appointment time passed before the provider confirmed your request."],
+    zh: ["服务商未及时确认", "预约时间已过，服务商未确认您的请求。"],
+    ms: ["Penyedia tidak mengesahkan tempahan tepat pada masanya", "Waktu janji temu telah berlalu sebelum penyedia mengesahkan permintaan anda."],
+  },
+  "Provider did not start the service in time": {
+    en: ["Provider did not start the service in time", "Your paid booking expired before the provider recorded a start. Open the booking for details."],
+    zh: ["服务商未及时开始服务", "您的已付款预约已过期，服务商未登记开始服务。请打开预约查看详情。"],
+    ms: ["Penyedia tidak memulakan perkhidmatan tepat pada masanya", "Tempahan berbayar anda tamat sebelum penyedia merekodkan permulaan kerja. Buka tempahan untuk butiran."],
+  },
+  "Service completion overdue": {
+    en: ["Service completion overdue", "Your booking expired before completion was recorded."],
+    zh: ["服务未按时完成", "预约已过期，尚无服务完成记录。"],
+    ms: ["Perkhidmatan belum direkodkan selesai", "Tempahan anda tamat sebelum kerja direkodkan selesai."],
+  },
+  "Payment window ended": {
+    en: ["Payment window ended", "The payment deadline passed without a verified payment. Choose a new appointment to book again."],
+    zh: ["付款期限已过", "付款期限已过，系统未收到已验证的付款。请另选预约时段。"],
+    ms: ["Tempoh pembayaran tamat", "Tempoh pembayaran tamat tanpa bayaran yang disahkan. Pilih janji temu baharu untuk menempah semula."],
+  },
+  "Refund confirmed": {
+    en: ["Refund confirmed", "Stripe confirmed your refund. Check Help Centre for its status."],
+    zh: ["退款已确认", "Stripe 已确认退款。请到帮助中心查看状态。"],
+    ms: ["Bayaran balik disahkan", "Stripe mengesahkan bayaran balik anda. Semak statusnya di Pusat Bantuan."],
+  },
+  "Refund failed": {
+    en: ["Refund failed", "Your refund could not be completed. Contact support in Help Centre."],
+    zh: ["退款失败", "退款未能完成，请在帮助中心联系支持。"],
+    ms: ["Bayaran balik gagal", "Bayaran balik tidak berjaya. Hubungi sokongan di Pusat Bantuan."],
+  },
+  "Refund cancelled": {
+    en: ["Refund cancelled", "Your refund was cancelled. Contact support in Help Centre."],
+    zh: ["退款已取消", "退款已取消，请在帮助中心联系支持。"],
+    ms: ["Bayaran balik dibatalkan", "Bayaran balik dibatalkan. Hubungi sokongan di Pusat Bantuan."],
+  },
+  "Refund processing": {
+    en: ["Refund processing", "Your refund is being processed. Follow its progress in Help Centre."],
+    zh: ["退款处理中", "退款正在处理中，请到帮助中心查看进度。"],
+    ms: ["Bayaran balik sedang diproses", "Bayaran balik sedang diproses. Semak kemajuannya di Pusat Bantuan."],
+  },
+  "Refund update": {
+    en: ["Refund update", "Open Help Centre to check your refund."],
+    zh: ["退款进度", "请打开帮助中心查看退款。"],
+    ms: ["Status bayaran balik", "Buka Pusat Bantuan untuk menyemak bayaran balik anda."],
+  },
+  "Support response": {
+    en: ["Support response", "An administrator replied to your support request. Open it to read the response."],
+    zh: ["客服回复", "管理员已回复您的支持请求，请打开查看。"],
+    ms: ["Jawapan sokongan", "Pentadbir telah membalas permintaan sokongan anda. Buka untuk membaca jawapan."],
+  },
+  "Booking declined": {
+    en: ["Booking declined", "The provider declined your request. Open the booking for details."],
+    zh: ["服务商已拒绝预约", "服务商已拒绝您的请求。请打开预约查看详情。"],
+    ms: ["Penyedia menolak tempahan", "Penyedia menolak permintaan anda. Buka tempahan untuk butiran."],
+  },
+  "Booking cancelled": {
+    en: ["Booking cancelled", "Open the booking to check its cancellation details."],
+    zh: ["预约已取消", "请打开预约查看取消详情。"],
+    ms: ["Tempahan dibatalkan", "Buka tempahan untuk menyemak butiran pembatalan."],
+  },
+  "Service In-Progress": {
+    en: ["Service In-Progress", "The provider has started your service."],
+    zh: ["服务已开始", "服务商已开始为您服务。"],
+    ms: ["Perkhidmatan telah bermula", "Penyedia telah memulakan perkhidmatan anda."],
+  },
+  "Service Completed": {
+    en: ["Service Completed", "The provider marked your service complete. Open the booking to review it."],
+    zh: ["服务已完成", "服务商已标记服务完成。请打开预约查看并评价。"],
+    ms: ["Perkhidmatan selesai", "Penyedia menandakan perkhidmatan selesai. Buka tempahan untuk membuat ulasan."],
+  },
+  "Technician dispatched": {
+    en: ["Technician dispatched", "Your technician is on the way."],
+    zh: ["技术人员已出发", "技术人员正在前往服务地点。"],
+    ms: ["Juruteknik telah bertolak", "Juruteknik sedang dalam perjalanan."],
+  },
+  "Technician arrived": {
+    en: ["Technician arrived", "Your technician has arrived."],
+    zh: ["技术人员已到达", "技术人员已到达。"],
+    ms: ["Juruteknik telah tiba", "Juruteknik anda telah tiba."],
+  },
+};
+
 export function pushCopy(title: string, language: string): { title: string; body: string } {
+  const name = title === 'Booking Cancelled' ? 'Booking cancelled'
+    : title === 'Technician on the way' ? 'Technician dispatched' : title;
+  const alert = Object.hasOwn(customerAlerts, name) && customerAlerts[name];
+  if (alert) {
+    const [heading, body] = alert[language === 'zh' || language === 'ms' ? language : 'en'];
+    return {title: heading, body};
+  }
   const accepted = title === 'Your slot was accepted';
   const zh = language === 'zh', ms = language === 'ms';
   if (title === 'Booking requested') return {

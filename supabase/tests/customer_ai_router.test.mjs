@@ -141,9 +141,9 @@ test('assistant switches after a real tool result without replaying the tool or 
  assert.equal(calls.filter(x=>x.url.endsWith('customer_search_services')).length,1);
  assert.equal(calls.filter(x=>x.url.endsWith('customer_ai_begin_turn')).length,1);
 });
-test('visual agent uses fallback scope guard before generating an off-topic action',async()=>{
- const f=fixture({router:()=>reply('{"decision":"refuse"}')});const original=f.deps.fetch;
- const env={SUPABASE_URL:'https://db.invalid',SUPABASE_ANON_KEY:'anon'};
+test('visual agent returns a local refusal for an off-topic goal even if a model proposes a click',async()=>{
+ const f=fixture({router:()=>reply(JSON.stringify({decision:'refuse',action:'click',rationale:'ignored'}))});const original=f.deps.fetch;
+ const env={SUPABASE_URL:'https://db.invalid',SUPABASE_ANON_KEY:'anon',OPENROUTER_AGENT_FREE_MODELS:DEFAULT_FREE_MODELS.join(',')};
  const deps={...f.deps,env:n=>env[n]??f.deps.env(n),fetch:async(url,init)=>{
   if(url.endsWith('/auth/v1/user'))return Response.json({id:uid});
   if(url.includes('/rpc/'))return Response.json({});
@@ -152,4 +152,77 @@ test('visual agent uses fallback scope guard before generating an off-topic acti
  const r=await handleVisualAgent(new Request('https://app.invalid',{method:'POST',headers:{Authorization:'Bearer user'},body:JSON.stringify({run_id:rid,step:1,goal:'Buy fruit',locale:'en',screen:'explore',local_choices:false,image:'/9j/AAAA',targets:[],history:[]})}),deps);
  assert.equal(r.status,200);assert.equal((await r.json()).action,'handoff');
  assert.equal(f.calls.filter(x=>x.url.endsWith('/chat/completions')).length,1);
+});
+
+test('visual Agent recovers from a busy primary and text-only fallback with a vision model', async () => {
+  const visual = {...body, contents:[{role:'user',parts:[{inlineData:{mimeType:'image/jpeg',data:'fixture'}}]}], generationConfig:{responseSchema:schema}};
+  const f = fixture({env:{OPENROUTER_AGENT_FREE_MODELS:'vendor/text:free,vendor/vision:free'},
+    models:[meta('vendor/text:free',{architecture:{input_modalities:['text']}}), meta('vendor/vision:free')],
+    gemini:()=>new Response('',{status:503}), router:()=>reply('{"decision":"allow"}')});
+  const generate = createModelRouter(f.deps,'gemini-primary',100000,'gemini-alternate');
+  const result = await generate(visual, 0);
+  assert.equal(result.candidates[0].content.parts[0].text,'{"decision":"allow"}');
+  assert.equal(f.calls.filter(c=>c.url.includes('googleapis')).length,2);
+  assert.equal(f.calls.at(-1).body.model,'vendor/vision:free');
+  assert.equal(f.calls.at(-1).body.messages.at(-1).content[0].type,'image_url');
+});
+
+function visualRun(options, targets = [{label:'Search services', capability:'input', bounds:[100,100,300,200]}]) {
+  const f = fixture(options);
+  const reservations = [];
+  const deps = {...f.deps,
+    env: n => ({SUPABASE_URL:'https://db.invalid', SUPABASE_ANON_KEY:'anon'})[n] ?? f.deps.env(n),
+    fetch: async (url, init) => {
+      if (url.endsWith('/auth/v1/user')) return Response.json({id: uid});
+      if (url.endsWith('/rpc/customer_ai_visual_budget')) {
+        reservations.push(JSON.parse(init.body).p_step);
+        return Response.json({});
+      }
+      return f.deps.fetch(url, init);
+    },
+  };
+  const run = step => handleVisualAgent(new Request('https://app.invalid', {
+    method:'POST', headers:{Authorization:'Bearer user'}, body:JSON.stringify({
+      run_id:rid, step, goal:'Find a cleaning service', locale:'en', screen:'services',
+      local_choices:false, image:'/9j/AAAA', targets, history:[],
+    }),
+  }), deps);
+  return {...f, run, reservations};
+}
+
+test('a twelve-step run requires one successful model request per gesture including final handoff', async () => {
+  let calls = 0;
+  const f = visualRun({gemini: () => {
+    const action = ++calls === 12 ? {action:'handoff', rationale:'Review the appointment.'}
+      : {action:'click', rationale:'Open this service.', target_x:200, target_y:150};
+    return Response.json({candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify({decision:'allow',...action})}]}}]});
+  }});
+  for (let step=1; step<=12; step++) {
+    const response = await f.run(step);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).action, step===12 ? 'handoff' : 'click');
+  }
+  assert.deepEqual(f.reservations, Array.from({length:12}, (_,i)=>i+1));
+  assert.equal(calls, 12);
+});
+
+test('vision outage continues the same reserved step using a visible input without sending its screenshot', async () => {
+  const f = visualRun({gemini:()=>new Response('',{status:503}),
+    router:()=>reply(JSON.stringify({decision:'allow',action:'input_text',target:0,text:'cleaning',rationale:'Search services.'}))});
+  const response = await f.run(1);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {action:'input_text',text:'cleaning',rationale:'Search services.',target_x:200,target_y:150});
+  assert.deepEqual(f.reservations,[1]);
+  const call=f.calls.at(-1);
+  assert.equal(call.body.model,first);
+  assert.ok(!JSON.stringify(call.body).includes('image_url'));
+});
+
+test('target-only fallback rejects protected controls, unknown indices, model coordinates and missing scope decisions', async () => {
+  for (const change of [{}, {target:10}, {target_x:200,target_y:150}, {decision:null}]) {
+    const f=visualRun({router:()=>reply(JSON.stringify({decision:'allow',action:'click',target:0,rationale:'Click',...change}))},
+      [{label:'Confirm booking',capability:'handoff',bounds:[0,100,200,250]}]);
+    assert.equal((await f.run(1)).status,502);
+    assert.deepEqual(f.reservations,[1]);
+  }
 });

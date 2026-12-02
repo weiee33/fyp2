@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -40,10 +39,11 @@ class SupportFixture extends CustomerSupportService {
     ids.add(requestId);
     bookingIds.add(bookingId);
     this.photos = photos;
-    if (attempts == 1)
+    if (attempts == 1) {
       throw const FormatException(
         'Please check your connection and try again.',
       );
+    }
     return 'ticket-1';
   }
 
@@ -67,6 +67,29 @@ class SupportFixture extends CustomerSupportService {
   ];
 }
 
+class PhotoDetailFixture extends SupportFixture {
+  final url = Completer<String>();
+  var loads = 0;
+  var signatures = 0;
+
+  @override
+  Future<List<Map<String, dynamic>>> requests({
+    String? id,
+    int offset = 0,
+  }) async {
+    loads++;
+    final rows = await super.requests(id: id, offset: offset);
+    rows.single['attachment_paths'] = ['fixture-photo'];
+    return rows;
+  }
+
+  @override
+  Future<String> photoUrl(String path) {
+    signatures++;
+    return url.future;
+  }
+}
+
 void main() {
   late Uint8List fixturePhoto;
   setUpAll(() async {
@@ -79,13 +102,14 @@ void main() {
       'Roboto',
     )..addFont(rootBundle.load('assets/fonts/roboto-regular.ttf'))).load();
     const root = String.fromEnvironment('FLUTTER_FONT_ROOT');
-    if (root.isNotEmpty)
+    if (root.isNotEmpty) {
       await (FontLoader('MaterialIcons')..addFont(
             File(
               '$root/materialicons-regular.otf',
             ).readAsBytes().then(ByteData.sublistView),
           ))
           .load();
+    }
   });
 
   testWidgets('refund progress is separate from the staff support response', (
@@ -112,6 +136,12 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
+    expect(find.byType(SelectableText), findsNothing);
+    expect(find.byType(RefreshIndicator), findsOneWidget);
+    expect(find.byTooltip('Refresh'), findsNothing);
+    await t.drag(find.byType(ListView), const Offset(0, 250));
+    await t.pumpAndSettle();
+    expect(find.text('Refund reference: re_test'), findsOneWidget);
     expect(find.text('Refund status'), findsOneWidget);
     expect(find.text('Succeeded · RM 40.00'), findsOneWidget);
     expect(find.text('Refund reference: re_test'), findsOneWidget);
@@ -124,6 +154,36 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets(
+    'scrolling a photo keeps its layout and only an edge pull reloads the request',
+    (t) async {
+      capture.pixel(t);
+      final service = PhotoDetailFixture();
+      await t.pumpWidget(
+        capture.app(
+          CustomerSupportDetailScreen(id: 'ticket-1', service: service),
+        ),
+      );
+      await t.pump();
+      final photo = find.byKey(const ValueKey('fixture-photo'));
+      final before = t.getSize(photo);
+      await t.drag(find.byType(ListView), const Offset(0, -100));
+      await t.pump();
+      expect(service.loads, 1);
+      service.url.completeError(
+        const FormatException('fixture photo unavailable'),
+      );
+      await t.pumpAndSettle();
+      expect(t.getSize(photo), before);
+      await t.drag(find.byType(ListView), const Offset(0, 300));
+      await t.pumpAndSettle();
+      await t.drag(find.byType(ListView), const Offset(0, 450));
+      await t.pumpAndSettle();
+      expect(service.loads, 2);
+      expect(service.signatures, 1);
+    },
+  );
+
   test('lost final response recovers ticket without uploading again', () async {
     var submitted = false, uploads = 0, submissions = 0;
     final transport = MockClient((request) async {
@@ -133,8 +193,9 @@ void main() {
         request: request,
         headers: {'content-type': 'application/json'},
       );
-      if (request.url.path.endsWith('/token'))
+      if (request.url.path.endsWith('/token')) {
         return response(capture.session());
+      }
       if (request.url.path.endsWith('/customer_prepare_support')) {
         return response({'dispute_id': submitted ? 'saved-ticket' : null});
       }

@@ -5,7 +5,6 @@ import 'package:image/image.dart' as image;
 import 'package:flutter/services.dart';
 import 'package:fyp2/Customer/core/customer_theme.dart';
 import 'customer_accounts_chat_test.dart' as capture;
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp2/Customer/agent/agent_capture.dart';
@@ -53,6 +52,20 @@ Future<void> mount(WidgetTester t, Widget child) async {
 }
 
 void main() {
+  test(
+    'resume prompts retain the task while new instructions remain separate',
+    () {
+      expect(
+        AgentOverlayController.isResumeRequest('Continue your task.'),
+        isTrue,
+      );
+      expect(
+        AgentOverlayController.isResumeRequest('Book a cleaning service'),
+        isFalse,
+      );
+    },
+  );
+
   setUpAll(() async {
     const fontRoot = String.fromEnvironment('FLUTTER_FONT_ROOT');
     if (fontRoot.isNotEmpty) {
@@ -257,6 +270,79 @@ void main() {
       guarded.dispose();
     },
   );
+  testWidgets(
+    'one booking task advances through visible controls and hands off at confirmation',
+    (t) async {
+      const labels = [
+        'Cleaning',
+        'Open service',
+        'Choose date',
+        'Select time',
+        'Confirm booking',
+      ];
+      final frame = FrameFixture(t.view.viewId);
+      var index = 0;
+      var submitted = false;
+      await mount(
+        t,
+        StatefulBuilder(
+          builder: (_, setState) {
+            final last = index == labels.length - 1;
+            return ElevatedButton(
+              onPressed: () {
+                if (last) {
+                  submitted = true;
+                } else {
+                  setState(() => index++);
+                  frame.version++;
+                }
+              },
+              child: Text(labels[index]),
+            ).agent(
+              labels[index],
+              capability: last
+                  ? AgentCapability.handoff
+                  : AgentCapability.click,
+            );
+          },
+        ),
+      );
+      final runs = <String>{};
+      final steps = <int>[];
+      final seen = <String>[];
+      final controller = AgentOverlayController(
+        capture: frame,
+        identity: () => 'customer',
+        predict: (payload) async {
+          runs.add(payload['run_id'] as String);
+          steps.add(payload['step'] as int);
+          final target = (payload['targets'] as List).single;
+          seen.add(target['label'] as String);
+          if (target['capability'] == 'handoff') {
+            return {'action': 'handoff', 'rationale': 'Review the booking.'};
+          }
+          final bounds = target['bounds'] as List;
+          return {
+            'action': 'click',
+            'rationale': 'Open the requested control.',
+            'target_x': (bounds[0] + bounds[2]) / 2,
+            'target_y': (bounds[1] + bounds[3]) / 2,
+          };
+        },
+      );
+      unawaited(controller.run('Prepare a cleaning appointment'));
+      for (var i = 0; i < labels.length && controller.active; i++) {
+        await advance(t, controller);
+      }
+      expect(runs, hasLength(1));
+      expect(steps, [1, 2, 3, 4, 5], reason: controller.result);
+      expect(seen, labels);
+      expect(controller.result, 'Review the booking.');
+      expect(submitted, isFalse);
+      controller.dispose();
+    },
+  );
+
   testWidgets('input is restricted to the registered text controller', (
     t,
   ) async {
