@@ -28,7 +28,6 @@ class _EditServiceScreenState extends State<EditServiceScreen> {
   bool _loading = true;
   bool _saving = false;
 
-  // 🎨 Unified Orange + White theme
   static const _primaryOrange = Color(0xFFFF6B00);
   bool get _isEditing => widget.existing != null;
 
@@ -107,7 +106,6 @@ class _EditServiceScreenState extends State<EditServiceScreen> {
         );
       }
 
-      // 👇 核心新增：查重校验逻辑
       final serviceName = _title.text.trim();
 
       final existing = await _client
@@ -194,7 +192,6 @@ class _EditServiceScreenState extends State<EditServiceScreen> {
     }
   }
 
-  // ============= Pop-up Box 弹窗 =============
   void _showAppDialog({required String title, required String message, required bool isError}) {
     showDialog(
       context: context,
@@ -257,8 +254,6 @@ class _EditServiceScreenState extends State<EditServiceScreen> {
       },
     );
   }
-
-  // ============ Validators ============
 
   String? _required(String? v, String labelEn, String labelZh, String labelMs) {
     final lang = Localizations.localeOf(context).languageCode;
@@ -327,7 +322,7 @@ class _EditServiceScreenState extends State<EditServiceScreen> {
               ? (isZh ? '编辑服务' : (isMs ? 'Edit Perkhidmatan' : 'Edit Service'))
               : (isZh ? '添加服务' : (isMs ? 'Tambah Perkhidmatan' : 'Add Service')),
           style: const TextStyle(
-            color: Colors.white, // 👈 强制标题白色
+            color: Colors.white,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -341,7 +336,6 @@ class _EditServiceScreenState extends State<EditServiceScreen> {
       )
           : SafeArea(
         child: SingleChildScrollView(
-          // 👇 添加弹性滑动
           physics: const AlwaysScrollableScrollPhysics(
             parent: BouncingScrollPhysics(),
           ),
@@ -351,10 +345,10 @@ class _EditServiceScreenState extends State<EditServiceScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // ---- Category ----
                 _label(isZh ? '类别' : (isMs ? 'Kategori' : 'Category')),
                 DropdownButtonFormField<String>(
                   initialValue: _categoryId,
+                  isExpanded: true, // 👈 修复溢出关键
                   decoration: _inputDecoration(
                     hint: isZh
                         ? '选择类别'
@@ -365,7 +359,7 @@ class _EditServiceScreenState extends State<EditServiceScreen> {
                       .map(
                         (c) => DropdownMenuItem<String>(
                       value: c['category_id'] as String,
-                      child: Text(c['category_name'] ?? ''),
+                      child: Text(c['category_name'] ?? '', overflow: TextOverflow.ellipsis),
                     ),
                   )
                       .toList(),
@@ -383,7 +377,6 @@ class _EditServiceScreenState extends State<EditServiceScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // ---- Service Title ----
                 _label(isZh ? '服务标题' : (isMs ? 'Tajuk Perkhidmatan' : 'Service Title')),
                 TextFormField(
                   controller: _title,
@@ -404,7 +397,6 @@ class _EditServiceScreenState extends State<EditServiceScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // ---- Description ----
                 _label(isZh ? '描述' : (isMs ? 'Penerangan' : 'Description')),
                 TextFormField(
                   controller: _desc,
@@ -425,10 +417,10 @@ class _EditServiceScreenState extends State<EditServiceScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // ---- Pricing Type ----
                 _label(isZh ? '定价类型' : (isMs ? 'Jenis Harga' : 'Pricing Type')),
                 DropdownButtonFormField<String>(
                   initialValue: _pricing,
+                  isExpanded: true, // 👈 修复溢出关键
                   decoration: _inputDecoration(
                     hint: isZh
                         ? '选择定价类型'
@@ -451,7 +443,6 @@ class _EditServiceScreenState extends State<EditServiceScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // ---- Price ----
                 _label(isZh
                     ? '价格金额 (RM)'
                     : (isMs ? 'Jumlah Harga (RM)' : 'Price Amount (RM)')),
@@ -469,7 +460,6 @@ class _EditServiceScreenState extends State<EditServiceScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // ---- Duration ----
                 _label(isZh
                     ? '预计时长 (分钟)'
                     : (isMs ? 'Anggaran Tempoh (minit)' : 'Estimated Duration (minutes)')),
@@ -485,7 +475,6 @@ class _EditServiceScreenState extends State<EditServiceScreen> {
                 ),
                 const SizedBox(height: 28),
 
-                // ---- Save Button (无图标) ----
                 SizedBox(
                   height: 52,
                   child: ElevatedButton(

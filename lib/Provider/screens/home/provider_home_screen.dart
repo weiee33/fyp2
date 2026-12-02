@@ -64,7 +64,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen> {
         .from('provider_withdrawals')
         .select('amount')
         .eq('provider_id', providerId)
-        .neq('status', 'Rejected');
+        .inFilter('status', ['Completed', 'Processing', 'Pending']);
 
     final withdrawalsList = List<Map<String, dynamic>>.from(withdrawalsRes);
     final totalWithdrawn = withdrawalsList.fold<double>(
@@ -287,7 +287,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen> {
                                     ),
                                     if (unreadChat > 0)
                                       Positioned(
-                                        right: -6,
+                                        right: -2,
                                         top: -4,
                                         child: Container(
                                           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
@@ -310,7 +310,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen> {
                                 );
                               },
                             ),
-                            const SizedBox(width: 16),
+                            const SizedBox(width: 24),
                             FutureBuilder<List<Map<String, dynamic>>>(
                               future: _notificationService.getMyNotifications(),
                               builder: (context, snapshot) {
@@ -328,7 +328,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen> {
                                     ),
                                     if (unread > 0)
                                       Positioned(
-                                        right: -6,
+                                        right: -2,
                                         top: -4,
                                         child: Container(
                                           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
@@ -351,6 +351,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen> {
                                 );
                               },
                             ),
+                            const SizedBox(width: 8),
                           ],
                         ),
                       ],

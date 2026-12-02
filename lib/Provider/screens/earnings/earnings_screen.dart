@@ -20,7 +20,6 @@ class _EarningsScreenState extends State<EarningsScreen> {
   Map<String, double> _sum = {};
   bool _loading = true;
 
-  // 新增：真实的可用余额
   double _availableBalance = 0.0;
 
   int _chartView = 0;
@@ -41,7 +40,6 @@ class _EarningsScreenState extends State<EarningsScreen> {
       final rows = await _service.getAllEarnings();
       final sum = _service.summarize(rows);
 
-      // 获取真实的余额（和 Home 页面一模一样的算法）
       final balance = await _fetchAvailableBalance();
 
       if (!mounted) return;
@@ -94,7 +92,8 @@ class _EarningsScreenState extends State<EarningsScreen> {
         .from('provider_withdrawals')
         .select('amount')
         .eq('provider_id', providerId)
-        .neq('status', 'Rejected');
+        .inFilter('status', ['Completed', 'Processing', 'Pending']);
+
     final totalWithdrawn = withdrawalsRes.fold<double>(
         0.0, (sum, row) => sum + ((row['amount'] as num?)?.toDouble() ?? 0.0));
 
@@ -119,13 +118,17 @@ class _EarningsScreenState extends State<EarningsScreen> {
 
   List<double> _getWeekDaysData() {
     final now = DateTime.now();
-    final monday = now.subtract(Duration(days: now.weekday - 1));
+    final monday = DateTime(now.year, now.month, now.day)
+        .subtract(Duration(days: now.weekday - 1));
     final result = List<double>.filled(7, 0);
 
     for (final row in _rows) {
       final parsed = _parseDate(row);
       if (parsed == null) continue;
-      final rowDate = DateTime(parsed.year, parsed.month, parsed.day);
+
+      final localDate = parsed.toLocal();
+      final rowDate = DateTime(localDate.year, localDate.month, localDate.day);
+
       final diff = rowDate.difference(monday).inDays;
       if (diff >= 0 && diff < 7) {
         result[diff] += _amount(row);
@@ -145,8 +148,9 @@ class _EarningsScreenState extends State<EarningsScreen> {
     for (final row in _rows) {
       final parsed = _parseDate(row);
       if (parsed == null) continue;
-      if (parsed.year == now.year) {
-        final monthIndex = parsed.month - 1;
+      final localDate = parsed.toLocal();
+      if (localDate.year == now.year) {
+        final monthIndex = localDate.month - 1;
         if (monthIndex >= 0 && monthIndex < 12) {
           result[monthIndex] += _amount(row);
         }
@@ -169,7 +173,8 @@ class _EarningsScreenState extends State<EarningsScreen> {
     for (final row in _rows) {
       final parsed = _parseDate(row);
       if (parsed == null) continue;
-      final idx = years.indexOf(parsed.year);
+      final localDate = parsed.toLocal();
+      final idx = years.indexOf(localDate.year);
       if (idx >= 0) result[idx] += _amount(row);
     }
     return result;
@@ -192,7 +197,6 @@ class _EarningsScreenState extends State<EarningsScreen> {
     }
 
     final today = _sum['today'] ?? 0;
-    final week = _sum['week'] ?? 0;
     final pending = _sum['pending'] ?? 0;
 
     List<double> chartValues;
@@ -218,7 +222,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
 
     final hasData = chartValues.any((v) => v > 0);
     final maxY = hasData
-        ? chartValues.reduce((a, b) => a > b ? a : b) * 1.2
+        ? chartValues.reduce((a, b) => a > b ? a : b) * 1.3
         : 10.0;
 
     final lang = Localizations.localeOf(context).languageCode;
@@ -291,7 +295,6 @@ class _EarningsScreenState extends State<EarningsScreen> {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        // 👈 替换为真实的可用余额 _availableBalance
                         Text(
                           "RM${_availableBalance.toStringAsFixed(2)}",
                           style: const TextStyle(
@@ -324,25 +327,14 @@ class _EarningsScreenState extends State<EarningsScreen> {
                     ),
                     const SizedBox(height: 20),
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [
                         _miniStat(
                           lang == 'zh'
-                              ? '今日'
+                              ? '今日收益'
                               : (lang == 'ms' ? 'Hari Ini' : 'Today'),
                           "RM${today.toStringAsFixed(0)}",
                           Icons.today,
-                        ),
-                        Container(
-                            width: 1,
-                            height: 24,
-                            color: Colors.white.withValues(alpha: 0.3)),
-                        _miniStat(
-                          lang == 'zh'
-                              ? '本周'
-                              : (lang == 'ms' ? 'Minggu Ini' : 'This Week'),
-                          "RM${week.toStringAsFixed(0)}",
-                          Icons.date_range,
                         ),
                         Container(
                             width: 1,
@@ -383,18 +375,22 @@ class _EarningsScreenState extends State<EarningsScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            lang == 'zh'
-                                ? '收益趋势'
-                                : (lang == 'ms'
-                                ? 'Trend Pendapatan'
-                                : 'Earnings Trend'),
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.black87,
+                          Expanded(
+                            child: Text(
+                              lang == 'zh'
+                                  ? '收益趋势'
+                                  : (lang == 'ms'
+                                  ? 'Trend Pendapatan'
+                                  : 'Earnings Trend'),
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.black87,
+                              ),
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
+                          const SizedBox(width: 8),
                           _buildToggle(),
                         ],
                       ),
@@ -630,7 +626,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
   }
 
   Widget _buildTransactionItem(Map<String, dynamic> row) {
-    final date = _parseDate(row);
+    final date = _parseDate(row)?.toLocal();
     final dateStr = date != null ? '${date.day} ${_monthName(date.month)}' : '';
     final amount = _amount(row);
     final isPending =
@@ -776,7 +772,9 @@ class _EarningsScreenState extends State<EarningsScreen> {
             Text(
               lang == 'zh'
                   ? '暂无交易'
-                  : (lang == 'ms' ? 'Tiada transaksi lagi' : 'No transactions yet'),
+                  : (lang == 'ms'
+                  ? 'Tiada transaksi lagi'
+                  : 'No transactions yet'),
               style: TextStyle(
                 color: Colors.grey.shade500,
                 fontWeight: FontWeight.w500,
