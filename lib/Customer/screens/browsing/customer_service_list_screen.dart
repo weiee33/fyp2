@@ -346,7 +346,7 @@ class _CustomerServiceListScreenState extends State<CustomerServiceListScreen> {
             ],
           ),
         ),
-      ).agent(service.name),
+      ).agent('${service.name} · ${service.businessName}'),
     );
   }
 }

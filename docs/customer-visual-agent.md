@@ -8,7 +8,7 @@ AI Chat preserves conversational history, photo questions, voice input and expli
 
 The authenticated `customer-visual-agent` Supabase Edge Function verifies the caller with Auth and reserves a step through the customer-only quota RPC. It sends the latest JPEG as Gemini `inlineData` with `mimeType: image/jpeg`, the requested goal, locale, allowed visible target bounds and recent observed outcomes. Screenshots are not persisted in application tables or logged by this endpoint. The client saves the goal, brief progress, clarification questions, customer answers and final outcome as tagged messages in the originating AI chat. Google's processing is governed by the configured Gemini service/account terms.
 
-The model returns exactly one JSON action. A short `rationale` explains the visible next action; private chain-of-thought is neither requested nor exposed:
+The model chooses one action. It requests scroll_down to see lower content or scroll_up to see higher content. The gateway converts that direction to a bounded vertical drag clear of the panel, and Flutter checks the actual viewport before moving. A short `rationale` explains the visible next action; private chain-of-thought is neither requested nor exposed:
 
 ```json
 {"action":"click","rationale":"Open the bookings list.","target_x":500,"target_y":312}
@@ -29,7 +29,7 @@ Every actionable widget is registered as a click, input or handoff capability. D
 
 The app stops on physical touch outside the agent panel, Stop, app backgrounding, account change, unsupported screen, invalid action, timeout or loop limit. A late network response cannot resume a cancelled run. A request already received by the server may still complete and consume its reserved step. The user can inspect and confirm the prepared form using the usual app controls.
 
-If the configured vision routes are unavailable, the gateway can send the goal, recent history and visible control labels to the configured free text models. This request excludes the screenshot. It can select a registered click or input target by index, ask for clarification or hand control to the customer. The server resolves the index against the current frame and refuses protected or unknown controls. Both routes share the same step reservation and deadline.
+If the configured vision routes are unavailable, the gateway can send the goal, recent history and visible control labels to the configured free text models. This request excludes the screenshot. It can select a registered click or input target by index, request a vertical scroll, ask for clarification or hand control to the customer. The server resolves the index against the current frame and refuses protected or unknown controls. Both routes share the same step reservation and deadline.
 
 ## Motion and accessibility
 

@@ -363,7 +363,9 @@ class _CustomerBookingFormScreenState extends State<CustomerBookingFormScreen> {
                   ),
                   trailing: const Icon(Icons.calendar_month),
                   onTap: _chooseDate,
-                ).agent('Choose appointment date'),
+                ).agent(
+                  'Choose appointment date (selected: ${DateFormat('yyyy-MM-dd').format(_date)})',
+                ),
                 const SizedBox(height: 12),
                 Text(
                   tr('Available times'),
@@ -396,15 +398,18 @@ class _CustomerBookingFormScreenState extends State<CustomerBookingFormScreen> {
                     runSpacing: 8,
                     children: _slots
                         .map(
-                          (slot) => ChoiceChip(
-                            label: Text(tr(slot.label)),
-                            selected: _time == slot.time,
-                            onSelected: (_) => setState(() {
-                              _time = slot.time;
-                              _requestId =
-                                  CustomerTransactionService.newRequestId();
-                            }),
-                          ).agent(slot.label),
+                          (slot) =>
+                              ChoiceChip(
+                                label: Text(tr(slot.label)),
+                                selected: _time == slot.time,
+                                onSelected: (_) => setState(() {
+                                  _time = slot.time;
+                                  _requestId =
+                                      CustomerTransactionService.newRequestId();
+                                }),
+                              ).agent(
+                                '${slot.label}${_time == slot.time ? ' (selected)' : ''}',
+                              ),
                         )
                         .toList(),
                   ),

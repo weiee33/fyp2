@@ -226,3 +226,20 @@ test('target-only fallback rejects protected controls, unknown indices, model co
     assert.deepEqual(f.reservations,[1]);
   }
 });
+
+test('the routed Agent can reveal controls below the fold without model-generated coordinates', async () => {
+  for (const vision of [true, false]) {
+    const move = {decision:'allow',action:'scroll_down',rationale:'Find the booking button.'};
+    const f = visualRun({
+      gemini: () => vision ? Response.json({candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify(move)}]}}]})
+        : new Response('',{status:503}),
+      router: () => reply(JSON.stringify(move)),
+    });
+    const result = await f.run(1);
+    assert.equal(result.status, 200);
+    const gesture = await result.json();
+    assert.equal(gesture.action,'drag_scroll');
+    assert.ok(gesture.target_y > gesture.end_y);
+    assert.deepEqual(f.reservations,[1]);
+  }
+});
