@@ -417,7 +417,10 @@ class _CustomerProviderDetailScreenState
                         if (mounted) await _fetch();
                       },
                 child: Text(tr('Choose date & book')),
-              ).agent('Choose date and prepare booking'),
+              ).agent(
+                'Prepare booking: ${service['service_name']} · ${provider['business_name']}',
+                enabled: !_loading && _error == null && countdown == null,
+              ),
             ],
           ),
         ),

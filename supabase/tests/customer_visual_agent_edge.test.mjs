@@ -233,3 +233,27 @@ test('a too-fast unreserved step waits once and generates only one action', asyn
   assert.deepEqual(delays,[1050]);
   assert.equal(d.calls.filter(c=>c.url.includes('googleapis')).length,1);
 });
+
+test('Gemini requests a scroll by direction with no endpoint fields, even across Malaysia midnight', async () => {
+  const d = fixture({reply:{action:'scroll_down', rationale:'Find the available services.'}});
+  d.now = () => Date.parse('2026-12-02T16:05:00Z');
+  const response = await handleVisualAgent(request({...payload, blocked_bounds:[300,0,1000,600]}), d);
+  assert.equal(response.status,200);
+  const gesture = await response.json();
+  assert.equal(gesture.action,'drag_scroll');
+  assert.equal(gesture.target_x, gesture.end_x);
+  assert.ok(gesture.target_x < 300 && gesture.target_y > gesture.end_y);
+  const body = JSON.parse(d.calls.at(-1).init.body);
+  assert.equal(JSON.parse(body.contents[0].parts[0].text).today_malaysia,'2026-12-03');
+  assert.ok(!body.generationConfig.responseSchema.properties.action.enum.includes('drag_scroll'));
+});
+
+test('scroll upwards ignores model coordinates and hands off when the panel covers the content', async () => {
+  const d = fixture({reply:{action:'scroll_up', rationale:'Read the provider details.', target_x:0, target_y:0}});
+  const gesture = await (await handleVisualAgent(request(),d)).json();
+  assert.equal(gesture.action,'drag_scroll');
+  assert.ok(gesture.end_y > gesture.target_y && gesture.target_x > 0);
+  const blocked = await (await handleVisualAgent(request({...payload,blocked_bounds:[0,200,1000,800]}),d)).json();
+  assert.equal(blocked.action, 'handoff');
+  assert.match(blocked.rationale, /panel/);
+});
