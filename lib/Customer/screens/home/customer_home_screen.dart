@@ -194,6 +194,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
       body: CustomerRefresh(
         onRefresh: _load,
         child: ListView(
+          primary: true,
           padding: EdgeInsets.only(bottom: CustomerNavInsets.bottomOf(context)),
           physics: customerScrollPhysics(context),
           children: [

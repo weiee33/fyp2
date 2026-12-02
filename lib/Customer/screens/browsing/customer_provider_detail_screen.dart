@@ -127,6 +127,7 @@ class _CustomerProviderDetailScreenState
       body: CustomerRefresh(
         onRefresh: _fetch,
         child: ListView(
+          primary: true,
           physics: customerScrollPhysics(context),
           padding: const EdgeInsets.all(20),
           children: [
@@ -205,6 +206,7 @@ class _CustomerProviderDetailScreenState
                   ),
                 ],
               ),
+              if (selected >= 0) _serviceCard(services.first, provider),
               const SizedBox(height: 16),
               _ProfileSection(
                 children: [
@@ -270,7 +272,8 @@ class _CustomerProviderDetailScreenState
                 ),
               ],
               const SizedBox(height: 24),
-              const _Heading('Available services'),
+              if (selected < 0 || services.length > 1)
+                const _Heading('Available services'),
               if (services.isEmpty)
                 Text(tr('No bookable services are currently available.')),
               if (widget.selectedServiceId != null && selected < 0)
@@ -280,7 +283,9 @@ class _CustomerProviderDetailScreenState
                     tr('The service you selected is no longer available.'),
                   ),
                 ),
-              ...services.map((s) => _serviceCard(s, provider)),
+              ...services
+                  .skip(selected >= 0 ? 1 : 0)
+                  .map((s) => _serviceCard(s, provider)),
               const SizedBox(height: 24),
               const _Heading('Recent customer reviews'),
               if (reviews.isEmpty) Text(tr('No reviews yet.')),

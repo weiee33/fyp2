@@ -257,3 +257,35 @@ test('scroll upwards ignores model coordinates and hands off when the panel cove
   assert.equal(blocked.action, 'handoff');
   assert.match(blocked.rationale, /panel/);
 });
+
+test('native list reports its extent and receives a page direction even behind the panel', async () => {
+  const scroll_state = {up:false, down:true};
+  const d = fixture({reply:{action:'scroll_down',rationale:'Find the appointment times.'}});
+  const r = await handleVisualAgent(request({...payload, scroll_state, blocked_bounds:[0,250,1000,750]}), d);
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), {action:'scroll_down',rationale:'Find the appointment times.'});
+  const model = JSON.parse(d.calls[2].init.body);
+  assert.deepEqual(JSON.parse(model.contents[0].parts[0].text).scroll_state, scroll_state);
+});
+
+test('malformed scroll state is rejected before reserving a step', async () => {
+  const d = fixture();
+  const r = await handleVisualAgent(request({...payload, scroll_state:{up:false, down:'yes'}}), d);
+  assert.equal(r.status, 400);
+  assert.equal(d.calls.length, 1);
+});
+
+test('booking selection carries the chosen slot between pages and rejects extra fields', async () => {
+  const booking_selection = {date:'2026-12-03',time:'14:00:00',address_label:'Home'};
+  const body = {...payload, screen:'booking_form', booking_selection};
+  const d = fixture();
+  assert.equal((await handleVisualAgent(request(body), d)).status, 200);
+  const model = JSON.parse(d.calls[2].init.body);
+  assert.deepEqual(JSON.parse(model.contents[0].parts[0].text).booking_selection, booking_selection);
+  for (const invalid of [{...body, screen:'provider'},
+      {...body, booking_selection:{...booking_selection, street:'unrequested'}}]) {
+    const denied = fixture();
+    assert.equal((await handleVisualAgent(request(invalid), denied)).status, 400);
+    assert.equal(denied.calls.length, 1);
+  }
+});

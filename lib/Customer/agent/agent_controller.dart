@@ -191,18 +191,43 @@ class AgentOverlayController extends ChangeNotifier
     notifyListeners();
   }
 
-  List<AgentTargetState> _targets(AgentFrame frame) =>
-      AgentTarget.targets.where((t) {
-        final b = t.bounds;
-        if (b == null ||
-            !frame.viewport.contains(b.center) ||
-            stopBounds?.contains(b.center) == true) {
-          return false;
+  Iterable<({AgentTargetState target, Rect bounds})> _targets(
+    AgentFrame frame,
+  ) sync* {
+    for (final target in AgentTarget.targets) {
+      final bounds = target.bounds?.intersect(frame.viewport);
+      if (bounds == null || bounds.isEmpty) continue;
+      final panel = stopBounds?.intersect(bounds);
+      final regions = panel == null || panel.isEmpty
+          ? [bounds]
+          : [
+              Rect.fromLTRB(bounds.left, bounds.top, bounds.right, panel.top),
+              Rect.fromLTRB(
+                bounds.left,
+                panel.bottom,
+                bounds.right,
+                bounds.bottom,
+              ),
+              Rect.fromLTRB(bounds.left, bounds.top, panel.left, bounds.bottom),
+              Rect.fromLTRB(
+                panel.right,
+                bounds.top,
+                bounds.right,
+                bounds.bottom,
+              ),
+            ];
+      regions.sort(
+        (a, b) => (b.width * b.height).compareTo(a.width * a.height),
+      );
+      for (final region in regions) {
+        if (region.width < 4 || region.height < 4) continue;
+        if (identical(_resolve(region.center, frame), target)) {
+          yield (target: target, bounds: region);
+          break;
         }
-        final hit = HitTestResult();
-        GestureBinding.instance.hitTestInView(hit, b.center, frame.viewId);
-        return hit.path.any((entry) => identical(entry.target, t.box));
-      }).toList();
+      }
+    }
+  }
 
   static bool isResumeRequest(String text) => const {
     'continue',
@@ -286,16 +311,26 @@ class AgentOverlayController extends ChangeNotifier
         if (!_valid(epoch, user)) return;
         if (!identical(surface, AgentSurface.current)) continue;
         final targets = _targets(frame);
+        final list = surface.listPosition;
+        final observedOffset = list?.pixels;
         final payload = {
+          if (list != null)
+            'scroll_state': {
+              'up': list.extentBefore > 1,
+              'down': list.extentAfter > 1,
+            },
           'run_id': runId,
           'step': ++step,
           'goal': goal.trim(),
           'locale': AppLanguage.instance.code,
           'screen': surface.widget.name,
           'local_choices': surface.widget.localChoices,
+          if (surface.widget.bookingSelection != null)
+            'booking_selection': surface.widget.bookingSelection,
           'image': base64Encode(frame.jpeg),
-          'targets': targets.take(80).map((t) {
-            final b = t.bounds!.intersect(frame.viewport);
+          'targets': targets.take(80).map((entry) {
+            final t = entry.target;
+            final b = entry.bounds;
             final tl = AgentAction.normalize(b.topLeft, frame.viewport),
                 br = AgentAction.normalize(b.bottomRight, frame.viewport);
             return {
@@ -333,6 +368,43 @@ class AgentOverlayController extends ChangeNotifier
         final action = AgentAction.parse(await predict(payload));
         if (!_valid(epoch, user)) return;
         if (DateTime.now().isAfter(deadline)) break;
+        // Paging only moves the observed list. It never taps an item, even when
+        // the overlay covers the middle of the page or the footer is pinned.
+        if (action.action == 'scroll_down' || action.action == 'scroll_up') {
+          await _waitForPanel(epoch, user);
+          if (!_valid(epoch, user)) return;
+          if (list == null)
+            throw const FormatException('This list is unavailable.');
+          if (!identical(surface, AgentSurface.current) ||
+              !surface.widget.ready ||
+              !identical(list, surface.listPosition) ||
+              list.pixels != observedOffset)
+            continue;
+          final direction = action.action == 'scroll_down' ? 1 : -1;
+          final next = (list.pixels + direction * list.viewportDimension * .78)
+              .clamp(list.minScrollExtent, list.maxScrollExtent)
+              .toDouble();
+          final moved = (next - list.pixels).abs() > 1;
+          if (moved) {
+            _phase(AgentState.executing, action.rationale);
+            list.jumpTo(next);
+            await WidgetsBinding.instance.endOfFrame;
+            if (!_valid(epoch, user)) return;
+            _record('progress', action.rationale);
+          }
+          unchanged = moved ? 0 : unchanged + 1;
+          history.add({
+            'action': action.action,
+            'result': moved
+                ? 'List paged. Inspect the newly visible content.'
+                : 'Already at the end in that direction. Choose another action.',
+          });
+          if (unchanged >= 2) {
+            stop('No more content in that direction.');
+            return;
+          }
+          continue;
+        }
         // A response applies only to exactly the pixels/geometry it observed.
         final current = await capture.capture();
         if (!_valid(epoch, user)) return;

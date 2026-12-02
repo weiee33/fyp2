@@ -38,6 +38,7 @@ Future<T?> showCustomerSelection<T>({
     builder: (sheetContext) => AgentSurface(
       name: agentChoices ? 'address_picker' : 'unsupported',
       localChoices: agentChoices,
+      primaryList: agentChoices,
       child: SafeArea(
         top: false,
         child: ConstrainedBox(
@@ -69,6 +70,7 @@ Future<T?> showCustomerSelection<T>({
                   ),
                 Flexible(
                   child: ListView.separated(
+                    primary: agentChoices ? true : null,
                     physics: customerScrollPhysics(context),
                     shrinkWrap: true,
                     itemCount: choices.length,
