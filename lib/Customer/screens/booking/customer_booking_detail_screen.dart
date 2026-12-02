@@ -244,6 +244,7 @@ class _CustomerBookingDetailScreenState
           : CustomerRefresh(
               onRefresh: _load,
               child: ListView(
+                primary: true,
                 physics: customerScrollPhysics(context),
                 padding: const EdgeInsets.all(16),
                 children: [

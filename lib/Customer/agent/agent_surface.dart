@@ -6,12 +6,15 @@ enum AgentCapability { click, input, handoff }
 
 class AgentSurface extends StatefulWidget {
   final String name;
-  final bool ready, localChoices;
+  final bool ready, localChoices, primaryList;
+  final Map<String, String?>? bookingSelection;
   final Widget child;
   const AgentSurface({
     super.key,
     required this.name,
     required this.child,
+    this.bookingSelection,
+    this.primaryList = false,
     this.ready = true,
     this.localChoices = false,
   });
@@ -31,6 +34,16 @@ class AgentSurface extends StatefulWidget {
 }
 
 class AgentSurfaceState extends State<AgentSurface> {
+  final _scroll = ScrollController();
+  ScrollPosition? get listPosition {
+    if (!widget.primaryList || _scroll.positions.length != 1) return null;
+    final position = _scroll.position;
+    return position.hasContentDimensions &&
+            position.axisDirection == AxisDirection.down
+        ? position
+        : null;
+  }
+
   final _key = GlobalKey();
   RenderBox? get box => _key.currentContext?.findRenderObject() as RenderBox?;
   @override
@@ -42,12 +55,17 @@ class AgentSurfaceState extends State<AgentSurface> {
   @override
   void dispose() {
     AgentSurface.mountedSurfaces.remove(this);
+    _scroll.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) =>
-      KeyedSubtree(key: _key, child: widget.child);
+  Widget build(BuildContext context) => KeyedSubtree(
+    key: _key,
+    child: widget.primaryList
+        ? PrimaryScrollController(controller: _scroll, child: widget.child)
+        : widget.child,
+  );
 }
 
 class AgentTarget extends StatefulWidget {

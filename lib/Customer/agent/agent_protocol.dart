@@ -31,6 +31,8 @@ class AgentAction {
     if (!{
           'click',
           'drag_scroll',
+          'scroll_down',
+          'scroll_up',
           'input_text',
           'done',
           'handoff',

@@ -5,6 +5,9 @@ import 'package:image/image.dart' as image;
 import 'package:flutter/services.dart';
 import 'package:fyp2/Customer/core/customer_theme.dart';
 import 'customer_accounts_chat_test.dart' as capture;
+import 'customer_booking_layout_test.dart' show Addresses;
+import 'package:fyp2/Customer/screens/booking/customer_booking_form_screen.dart';
+import 'package:fyp2/Customer/services/customer_transaction_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp2/Customer/agent/agent_capture.dart';
@@ -472,6 +475,92 @@ void main() {
       c.dispose();
       await t.pumpWidget(const SizedBox());
       scroll.dispose();
+    },
+  );
+  testWidgets(
+    'Agent pages the actual booking form and selects an off-screen time in one run',
+    (t) async {
+      t.view.physicalSize = const Size(400, 540);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      final rpcCalls = <String>[];
+      await t.pumpWidget(
+        MaterialApp(
+          home: CustomerBookingFormScreen(
+            serviceData: {
+              'service_id': 'clean',
+              'service_name': 'Cleaning',
+              'base_price': 50,
+            },
+            providerData: {'business_name': 'Fixture provider'},
+            addresses: Addresses(),
+            transactions: CustomerTransactionService(
+              rpc: (name, _) async {
+                rpcCalls.add(name);
+                return [
+                  {'scheduled_time': '14:00:00'},
+                ];
+              },
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      final frame = FrameFixture(t.view.viewId)
+        ..viewport = const Rect.fromLTWH(0, 0, 400, 540);
+      final actions = <String>[];
+      final runs = <String>{};
+      final controller = AgentOverlayController(
+        capture: frame,
+        identity: () => 'fixture',
+        predict: (request) async {
+          runs.add(request['run_id'] as String);
+          final selection = request['booking_selection'] as Map;
+          final targets = request['targets'] as List;
+          if (targets.any((t) => t['capability'] == 'handoff')) {
+            if (selection['time'] != '14:00:00' ||
+                selection['address_label'] != 'Home') {
+              throw StateError('Unexpected booking selection');
+            }
+            actions.add('review');
+            return {'action': 'handoff', 'rationale': 'Review your booking.'};
+          }
+          final time = targets
+              .where((t) => t['label'].toString().startsWith('2:00'))
+              .firstOrNull;
+          if (time == null) {
+            if (request['scroll_state']?['down'] != true) {
+              throw StateError('No lower page');
+            }
+            actions.add('page');
+            return {
+              'action': 'scroll_down',
+              'rationale': 'Find the requested time.',
+            };
+          }
+          final b = time['bounds'] as List;
+          actions.add('select');
+          return {
+            'action': 'click',
+            'target_x': (b[0] + b[2]) / 2,
+            'target_y': (b[1] + b[3]) / 2,
+            'rationale': 'Select 2 pm.',
+          };
+        },
+      );
+      unawaited(
+        controller.run('Prepare cleaning at 2 pm using my saved address.'),
+      );
+      await advance(t, controller);
+      expect(actions, isNotEmpty, reason: controller.result);
+      expect(actions.first, 'page');
+      expect(actions.where((a) => a != 'page'), ['select', 'review']);
+      expect(runs, hasLength(1));
+      expect(controller.result, 'Review your booking.');
+      expect(rpcCalls, ['customer_booking_slots']);
+      expect(t.takeException(), isNull);
+      controller.dispose();
     },
   );
   testWidgets('unregistered control cannot be clicked', (t) async {

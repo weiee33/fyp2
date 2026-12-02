@@ -31,6 +31,7 @@ class CustomerScaffold extends StatelessWidget {
   final bool enabled;
   final String? agentScreen;
   final bool agentReady;
+  final Map<String, String?>? bookingSelection;
   const CustomerScaffold({
     super.key,
     this.appBar,
@@ -41,6 +42,7 @@ class CustomerScaffold extends StatelessWidget {
     this.enabled = true,
     this.agentScreen,
     this.agentReady = true,
+    this.bookingSelection,
   });
 
   @override
@@ -55,6 +57,8 @@ class CustomerScaffold extends StatelessWidget {
         ? _scaffold()
         : AgentSurface(
             name: agentScreen!,
+            primaryList: true,
+            bookingSelection: bookingSelection,
             ready: agentReady,
             child: _scaffold(),
           ),

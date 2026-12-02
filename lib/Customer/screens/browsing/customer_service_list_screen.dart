@@ -219,6 +219,7 @@ class _CustomerServiceListScreenState extends State<CustomerServiceListScreen> {
             child: CustomerRefresh(
               onRefresh: _fetch,
               child: ListView(
+                primary: true,
                 key: const PageStorageKey('service-results'),
                 physics: customerScrollPhysics(context),
                 padding: const EdgeInsets.all(16),

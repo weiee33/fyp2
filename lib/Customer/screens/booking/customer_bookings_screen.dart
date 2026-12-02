@@ -86,6 +86,7 @@ class _CustomerBookingsScreenState extends State<CustomerBookingsScreen> {
       body: CustomerRefresh(
         onRefresh: () => _load(reset: true),
         child: ListView(
+          primary: true,
           physics: customerScrollPhysics(context),
           padding: EdgeInsets.fromLTRB(
             16,

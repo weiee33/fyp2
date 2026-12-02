@@ -230,8 +230,27 @@ class _CustomerBookingFormScreenState extends State<CustomerBookingFormScreen> {
               .toString(),
         ) ??
         0;
+    final canBook =
+        !_saving &&
+        !_loadingSlots &&
+        !_loadingAddresses &&
+        _time != null &&
+        _addressId != null &&
+        _slotsError == null &&
+        _addressError == null;
     return CustomerScaffold(
       agentScreen: 'booking_form',
+      bookingSelection: {
+        'date': DateFormat('yyyy-MM-dd').format(_date),
+        'time': _time,
+        'address_label': _addressId == null || _addresses.isEmpty
+            ? null
+            : String.fromCharCodes(
+                (_selectedAddress['label'] as String? ?? 'Address').runes
+                    .where((c) => c >= 32)
+                    .take(80),
+              ),
+      },
       agentReady: !_saving && !_loadingSlots && !_loadingAddresses,
       appBar: AppBar(
         leading: BackButton().agent('Back'),
@@ -240,6 +259,7 @@ class _CustomerBookingFormScreenState extends State<CustomerBookingFormScreen> {
       body: AbsorbPointer(
         absorbing: _saving,
         child: ListView(
+          primary: true,
           physics: customerScrollPhysics(context),
           padding: const EdgeInsets.all(20),
           children: [
@@ -446,16 +466,7 @@ class _CustomerBookingFormScreenState extends State<CustomerBookingFormScreen> {
           padding: const EdgeInsets.all(20),
           child:
               FilledButton(
-                onPressed:
-                    _saving ||
-                        _loadingSlots ||
-                        _loadingAddresses ||
-                        _time == null ||
-                        _addressId == null ||
-                        _slotsError != null ||
-                        _addressError != null
-                    ? null
-                    : _book,
+                onPressed: canBook ? _book : null,
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: _saving
@@ -468,6 +479,7 @@ class _CustomerBookingFormScreenState extends State<CustomerBookingFormScreen> {
                 ),
               ).agent(
                 'Create booking — customer confirmation required',
+                enabled: canBook,
                 capability: AgentCapability.handoff,
               ),
         ),
