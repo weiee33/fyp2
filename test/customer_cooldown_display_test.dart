@@ -24,7 +24,19 @@ class _ProviderFixture extends CustomerBrowsingService {
   Future<Map<String, dynamic>?> getProviderDetails(String providerId) async {
     calls++;
     return {
-      'business_name': 'Test provider',
+      'business_name': 'Test provider with a long registered business name',
+      'bio': 'Fixture biography describing the services and the area covered.',
+      'overall_rating': 5,
+      'total_reviews': 1,
+      'city': 'Kuala Lumpur',
+      'years_experience': 5,
+      'service_radius_km': 10,
+      'certifications': [
+        {
+          'certification_name': 'Professional cleaning competency certificate',
+          'issuer': 'Fixture certification body',
+        },
+      ],
       'services': [
         {
           'service_id': 'service',
@@ -142,6 +154,20 @@ void main() {
         ),
       );
       await tester.pump();
+      expect(find.text('5.0 ★ · 1 review'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.textContaining('Fixture biography')).textAlign,
+        TextAlign.justify,
+      );
+      await tester.scrollUntilVisible(
+        find.text('Verified credentials'),
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(
+        find.text('Professional cleaning competency certificate'),
+        findsOneWidget,
+      );
       await tester.scrollUntilVisible(
         find.text('25:30'),
         200,

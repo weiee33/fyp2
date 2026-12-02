@@ -29,8 +29,6 @@
   "The appointment time passed before the provider confirmed your request. Choose a new appointment to book again.": ["预约时间已过，服务商未确认请求。请另选时段重新预约。", "Waktu janji temu berlalu tanpa pengesahan penyedia. Pilih janji temu baharu."],
   "The booking expired before the provider recorded a start. Your payment record is available below. Contact Help Centre for help with this booking.": ["预约已过期，服务商未登记开始服务。您可在下方查看付款记录，或联系帮助中心。", "Tempahan tamat sebelum penyedia merekodkan permulaan kerja. Semak rekod bayaran di bawah atau hubungi Pusat Bantuan."],
   "The service was started, but completion was not recorded before the booking expired. Contact Help Centre if you need assistance.": ["服务已开始，但在预约过期前未登记完成。如需协助，请联系帮助中心。", "Kerja telah dimulakan tetapi tidak direkodkan selesai sebelum tempahan tamat. Hubungi Pusat Bantuan jika perlu."],
-  "Your request is waiting for review. Tap refresh to check for updates.": ["您的请求正等待审核。点按刷新即可查看最新进度。", "Permintaan anda sedang menunggu semakan. Ketik muat semula untuk menyemak perkembangan."],
-  "Your refund is being processed. Tap refresh to check its latest status.": ["您的退款正在处理中。点按刷新即可查看最新状态。", "Bayaran balik anda sedang diproses. Ketik muat semula untuk menyemak status terkini."],
   "Describe the booking or service you want help with.": ["请说明您需要协助的预约或服务。", "Nyatakan tempahan atau perkhidmatan yang memerlukan bantuan."],
   "This agent run ended. Start a new task.": ["本次智能助手任务已结束。请开始新任务。", "Tugas ejen ini telah tamat. Mulakan tugas baharu."],
   "The last step is still settling. Please start again shortly.": ["上一步仍在处理中。请稍后重新开始。", "Langkah terakhir masih diproses. Sila mulakan semula sebentar lagi."],
@@ -4062,6 +4060,7 @@
     "{0} · {1}年经验",
     "{0} · {1} tahun"
   ],
+  "{0} ★ · 1 review": ["{0} ★ · 1条评价", "{0} ★ · 1 ulasan"],
   "{0} ★ · {1} reviews": [
     "{0} ★ · {1}条评价",
     "{0} ★ · {1} ulasan"
