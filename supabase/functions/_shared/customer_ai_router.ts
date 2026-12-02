@@ -16,6 +16,9 @@ export class ModelFailure extends Error {
     this.status = status;
   }
 }
+// Only exhaustion of eligible routes permits an alternative input representation.
+export class NoModelAvailable extends ModelFailure {}
+
 const states = new WeakMap<typeof fetch, {
   catalogue?: { until: number; models: any[] };
   cooldown: Map<string, number>;
@@ -171,7 +174,8 @@ export function createModelRouter(deps: Dependencies, primary: string, deadline:
       if (!available(model)) continue;
       const router = model.includes('/');
       if (router && !available('openrouter')) continue;
-      if (deadline - now() < 1500 || requests >= 12) throw new ModelFailure();
+      if (deadline - now() < 1500) throw new NoModelAvailable();
+      if (requests >= 12) throw new ModelFailure();
       if (router) {
         if (!shared.catalogue || shared.catalogue.until <= now()) {
           try {
@@ -231,6 +235,6 @@ export function createModelRouter(deps: Dependencies, primary: string, deadline:
       if (router && ([401, 402].includes(r.status) ||
         r.status === 429 && !error?.metadata?.provider_code)) cool('openrouter', boundedDelay);
     }
-    throw new ModelFailure();
+    throw new NoModelAvailable();
   };
 }

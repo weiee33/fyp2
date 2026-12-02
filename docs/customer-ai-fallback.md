@@ -46,8 +46,11 @@ the existing direct Gemini account retains its own billing/quota configuration.
 - OpenRouter platform quota, invalid-key and credit failures stop that account's
   chain. An explicit upstream provider rate limit can try another eligible model.
   Free-model quotas are shared: multiple models/keys do not multiply them.
-- Input and proposed replies pass through the same app-only classifier using the
-  fallback router. The visual agent checks its goal and proposed action as well.
+- Chat checks the input and proposed reply with its app-only classifier. The visual
+  Agent requests a scope decision and one action together. An absent decision
+  fails closed. When vision routes are unavailable, the Agent can use a text
+  model to choose an indexed, visible control on the same reserved step. The
+  server supplies the coordinates and the client checks the current frame.
   Refusals and malformed/truncated model output are terminal, not reasons to seek
   a more permissive model. If checks cannot complete, no unchecked result is sent.
 - Each customer message can use several model requests. Internal reasoning also

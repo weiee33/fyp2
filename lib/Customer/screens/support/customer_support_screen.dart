@@ -599,186 +599,182 @@ class _DetailState extends State<CustomerSupportDetailScreen> {
     AppLanguage.watch(context);
     final row = _row;
     return CustomerScaffold(
-      appBar: AppBar(
-        title: Text(tr('Support Request')),
-        actions: [
-          IconButton(
-            tooltip: tr('Refresh'),
-            onPressed: _load,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          if (_error != null)
-            SupportCard(
-              child: Column(
-                children: [
-                  Text(tr(_error!)),
-                  TextButton(onPressed: _load, child: Text(tr('Retry'))),
-                ],
-              ),
-            ),
-          if (row == null && _error == null)
-            const Center(child: CircularProgressIndicator()),
-          if (row != null) ...[
-            SupportCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Chip(
-                    label: Text(
-                      tr(row['status'] as String),
-                      style: const TextStyle(
-                        color: CustomerTheme.primaryDark,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    side: const BorderSide(color: CustomerTheme.primary),
-                    avatar: const Icon(
-                      Icons.support_agent,
-                      size: 18,
-                      color: CustomerTheme.primary,
-                    ),
-                    backgroundColor: CustomerTheme.primary.withValues(
-                      alpha: .08,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    row['subject'] as String,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: CustomerTheme.primaryDark,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    _date(row['created_at']),
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(row['description'] as String),
-                  if (row['booking_id'] != null) ...[
-                    const SizedBox(height: 16),
-                    Text(
-                      '${tr('Booking reference')}: ${row['booking_id']}',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
+      appBar: AppBar(title: Text(tr('Support Request'))),
+      body: CustomerRefresh(
+        onRefresh: _load,
+        child: ListView(
+          physics: customerScrollPhysics(context),
+          padding: const EdgeInsets.all(20),
+          children: [
+            if (_error != null)
+              SupportCard(
+                child: Column(
+                  children: [
+                    Text(tr(_error!)),
+                    TextButton(onPressed: _load, child: Text(tr('Retry'))),
                   ],
-                ],
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-            for (final refund in (row['refunds'] as List? ?? [])) ...[
+            if (row == null && _error == null)
+              const Center(child: CircularProgressIndicator()),
+            if (row != null) ...[
               SupportCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      tr('Refund status'),
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '${tr(refund['status'] as String)} · RM ${(refund['amount'] as num).toStringAsFixed(2)}',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      tr(switch (refund['status']) {
-                        'Succeeded' =>
-                          'Stripe confirmed this refund. Your bank may take additional time to credit your original payment method.',
-                        'Failed' || 'Cancelled' =>
-                          'This refund did not complete. Contact support for help.',
-                        'Processing' =>
-                          'Your refund is being processed. Tap refresh to check its latest status.',
-                        _ => 'Your refund request is awaiting processing.',
-                      }),
-                    ),
-                    if (refund['gateway_reference'] != null) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        '${tr('Refund reference')}: ${refund['gateway_reference']}',
+                    Chip(
+                      label: Text(
+                        tr(row['status'] as String),
+                        style: const TextStyle(
+                          color: CustomerTheme.primaryDark,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ],
+                      side: const BorderSide(color: CustomerTheme.primary),
+                      avatar: const Icon(
+                        Icons.support_agent,
+                        size: 18,
+                        color: CustomerTheme.primary,
+                      ),
+                      backgroundColor: CustomerTheme.primary.withValues(
+                        alpha: .08,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      row['subject'] as String,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: CustomerTheme.primaryDark,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     Text(
-                      _date(refund['updated_at']),
+                      _date(row['created_at']),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
+                    const SizedBox(height: 16),
+                    Text(row['description'] as String),
+                    if (row['booking_id'] != null) ...[
+                      const SizedBox(height: 16),
+                      Text(
+                        '${tr('Booking reference')}: ${row['booking_id']}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              for (final refund in (row['refunds'] as List? ?? [])) ...[
+                SupportCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        tr('Refund status'),
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '${tr(refund['status'] as String)} · RM ${(refund['amount'] as num).toStringAsFixed(2)}',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        tr(switch (refund['status']) {
+                          'Succeeded' =>
+                            'Stripe confirmed this refund. Your bank may take additional time to credit your original payment method.',
+                          'Failed' || 'Cancelled' =>
+                            'This refund did not complete. Contact support for help.',
+                          'Processing' =>
+                            'Your refund is being processed. Pull down to check its latest status.',
+                          _ => 'Your refund request is awaiting processing.',
+                        }),
+                      ),
+                      if (refund['gateway_reference'] != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          '${tr('Refund reference')}: ${refund['gateway_reference']}',
+                        ),
+                      ],
+                      const SizedBox(height: 8),
+                      Text(
+                        _date(refund['updated_at']),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
+              for (final path
+                  in (row['attachment_paths'] as List? ?? const [])
+                      .whereType<String>())
+                Padding(
+                  key: ValueKey(path),
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _SupportPhoto(path: path, service: widget.service),
+                ),
+              SupportCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: CustomerTheme.primary.withValues(alpha: .1),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(
+                            Icons.mark_chat_read_outlined,
+                            color: CustomerTheme.primary,
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            tr('Support response'),
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(
+                                  color: CustomerTheme.primaryDark,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    Divider(
+                      height: 28,
+                      color: CustomerTheme.primary.withValues(alpha: .2),
+                    ),
+                    if ((row['resolution'] as String?)?.trim().isNotEmpty ==
+                        true)
+                      Text(
+                        row['resolution'] as String,
+                        style: const TextStyle(height: 1.5),
+                      )
+                    else
+                      Text(
+                        tr(
+                          'Your request is waiting for review. Pull down to check for updates.',
+                        ),
+                        style: const TextStyle(
+                          height: 1.5,
+                          color: CustomerTheme.textSecondary,
+                        ),
+                      ),
                   ],
                 ),
               ),
               const SizedBox(height: 16),
             ],
-            for (final path
-                in (row['attachment_paths'] as List? ?? const [])
-                    .whereType<String>())
-              Padding(
-                key: ValueKey(path),
-                padding: const EdgeInsets.only(bottom: 12),
-                child: _SupportPhoto(path: path, service: widget.service),
-              ),
-            SupportCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: CustomerTheme.primary.withValues(alpha: .1),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(
-                          Icons.mark_chat_read_outlined,
-                          color: CustomerTheme.primary,
-                          size: 22,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          tr('Support response'),
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(
-                                color: CustomerTheme.primaryDark,
-                                fontWeight: FontWeight.w700,
-                              ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  Divider(
-                    height: 28,
-                    color: CustomerTheme.primary.withValues(alpha: .2),
-                  ),
-                  if ((row['resolution'] as String?)?.trim().isNotEmpty == true)
-                    Text(
-                      row['resolution'] as String,
-                      style: const TextStyle(height: 1.5),
-                    )
-                  else
-                    Text(
-                      tr(
-                        'Your request is waiting for review. Tap refresh to check for updates.',
-                      ),
-                      style: const TextStyle(
-                        height: 1.5,
-                        color: CustomerTheme.textSecondary,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
+            SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom),
           ],
-          SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom),
-        ],
+        ),
       ),
     );
   }

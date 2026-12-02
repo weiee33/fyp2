@@ -148,97 +148,125 @@ class _CustomerProviderDetailScreenState
                 ),
               )
             else if (provider != null) ...[
-              Center(
-                child: Hero(
-                  tag: widget.heroTag,
-                  child: ProviderAvatar(
-                    photoUrl: provider['profile_photo_url'] as String?,
-                    size: 96,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                provider['business_name'] as String,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+              _ProfileSection(
                 children: [
-                  Icon(Icons.verified, color: CustomerTheme.success, size: 18),
-                  SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      tr('Verified provider'),
-                      style: TextStyle(color: CustomerTheme.success),
-                    ),
+                  Row(
+                    children: [
+                      Hero(
+                        tag: widget.heroTag,
+                        child: ProviderAvatar(
+                          photoUrl: provider['profile_photo_url'] as String?,
+                          size: 64,
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              provider['business_name'] as String,
+                              style: Theme.of(context).textTheme.titleLarge
+                                  ?.copyWith(fontWeight: FontWeight.bold),
+                            ),
+                            const SizedBox(height: 4),
+                            _DetailFact(
+                              Icons.verified,
+                              tr('Verified provider'),
+                              color: CustomerTheme.success,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                tr(
-                  reviewCount == 0
-                      ? 'No reviews yet'
-                      : tr("{0} ★ · {1} reviews", [
+                  const Divider(height: 28),
+                  Wrap(
+                    spacing: 20,
+                    runSpacing: 8,
+                    children: [
+                      _DetailFact(Icons.reviews_outlined, switch (reviewCount) {
+                        0 => tr('No reviews yet'),
+                        1 => tr('{0} ★ · 1 review', [
+                          rating.toStringAsFixed(1),
+                        ]),
+                        _ => tr('{0} ★ · {1} reviews', [
                           rating.toStringAsFixed(1),
                           reviewCount,
                         ]),
-                ),
-                textAlign: TextAlign.center,
+                      }),
+                      if ((provider['city'] as String?)?.trim().isNotEmpty ==
+                          true)
+                        _DetailFact(
+                          Icons.place_outlined,
+                          provider['city'] as String,
+                        ),
+                    ],
+                  ),
+                ],
               ),
-              if (provider['city'] != null)
-                Text(provider['city'].toString(), textAlign: TextAlign.center),
-              const SizedBox(height: 24),
-              const _Heading('About'),
-              Text(
-                (provider['bio'] as String?)?.trim().isNotEmpty == true
-                    ? provider['bio'] as String
-                    : tr('No description provided.'),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 12,
-                runSpacing: 8,
+              const SizedBox(height: 16),
+              _ProfileSection(
                 children: [
-                  if (provider['years_experience'] != null)
-                    Chip(
-                      label: Text(
-                        tr("{0} years of experience", [
-                          provider['years_experience'],
-                        ]),
-                      ),
+                  const _Heading('About'),
+                  Text(
+                    (provider['bio'] as String?)?.trim().isNotEmpty == true
+                        ? (provider['bio'] as String).trim()
+                        : tr('No description provided.'),
+                    textAlign: TextAlign.justify,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyMedium?.copyWith(height: 1.5),
+                  ),
+                  if (provider['years_experience'] != null ||
+                      provider['service_radius_km'] != null) ...[
+                    const Divider(height: 28),
+                    Wrap(
+                      spacing: 20,
+                      runSpacing: 8,
+                      children: [
+                        if (provider['years_experience'] != null)
+                          _DetailFact(
+                            Icons.work_outline,
+                            tr('{0} years of experience', [
+                              provider['years_experience'],
+                            ]),
+                          ),
+                        if (provider['service_radius_km'] != null)
+                          _DetailFact(
+                            Icons.radar,
+                            tr('Service radius: {0} km', [
+                              provider['service_radius_km'],
+                            ]),
+                          ),
+                      ],
                     ),
-                  if (provider['service_radius_km'] != null)
-                    Chip(
-                      label: Text(
-                        tr("Service radius: {0} km", [
-                          provider['service_radius_km'],
-                        ]),
-                      ),
-                    ),
+                  ],
                 ],
               ),
               if (certifications.isNotEmpty) ...[
                 const SizedBox(height: 16),
-                const _Heading('Verified credentials'),
-                ...certifications.map(
-                  (c) => ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(
-                      Icons.workspace_premium,
-                      color: CustomerTheme.success,
-                    ),
-                    title: Text(c['certification_name'] as String),
-                    subtitle: c['issuer'] == null
-                        ? null
-                        : Text(c['issuer'].toString()),
-                  ),
+                _ProfileSection(
+                  children: [
+                    const _Heading('Verified credentials'),
+                    for (var i = 0; i < certifications.length; i++) ...[
+                      if (i > 0) const Divider(height: 20),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        minVerticalPadding: 0,
+                        leading: const Icon(
+                          Icons.workspace_premium_outlined,
+                          color: CustomerTheme.success,
+                        ),
+                        title: Text(
+                          certifications[i]['certification_name'] as String,
+                        ),
+                        subtitle: certifications[i]['issuer'] == null
+                            ? null
+                            : Text(certifications[i]['issuer'].toString()),
+                      ),
+                    ],
+                  ],
                 ),
               ],
               const SizedBox(height: 24),
@@ -396,6 +424,48 @@ class _CustomerProviderDetailScreenState
       ),
     );
   }
+}
+
+class _ProfileSection extends StatelessWidget {
+  final List<Widget> children;
+  const _ProfileSection({required this.children});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: CustomerTheme.cardColor,
+      border: Border.all(color: CustomerTheme.borderColor),
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    ),
+  );
+}
+
+class _DetailFact extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  const _DetailFact(
+    this.icon,
+    this.label, {
+    this.color = CustomerTheme.primaryDark,
+  });
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, color: color, size: 18),
+      const SizedBox(width: 6),
+      Flexible(
+        child: Text(label, style: Theme.of(context).textTheme.bodyMedium),
+      ),
+    ],
+  );
 }
 
 class _Heading extends StatelessWidget {
