@@ -136,9 +136,11 @@ try {
             $payload['icon_url'] = $resolvedIcon;
             $payload['parent_id'] = null;
         }
+        $decisionRpc = in_array($action, ['user_status','provider_verify','certificate_verify','review_moderate'], true)
+            ? 'admin_governance_decision' : 'admin_mutate';
         $result = $action==='provider_support_reply'
             ? $api->rpc('admin_reply_provider_ticket',['record_id'=>Security::uuid($id),'expected_version'=>$version,'payload'=>$payload])
-            : $api->rpc('admin_mutate',['action_name'=>$action,'record_id'=>$id === '' ? null : Security::uuid($id),'expected_version'=>$version,'payload'=>$payload]);
+            : $api->rpc($decisionRpc,['action_name'=>$action,'record_id'=>$id === '' ? null : Security::uuid($id),'expected_version'=>$version,'payload'=>$payload]);
         $_SESSION['flash']=$result['message'];
         if ($action==='refund_request') { $redirect(url('refunds',['id'=>$result['id']])); }
         $redirect(url(in_array($page,$resources,true) ? $page : 'dashboard',Workspace::filters($_GET)));

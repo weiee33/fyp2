@@ -163,11 +163,11 @@ try {
         assertThat(!str_contains($response['body'],'fixture-access'),'Access token leaked into HTML.');
     });
     test('aal1 cannot read dashboard or perform administrator mutations',function() use (&$csrf,$record,$version): void {
-        $analytics=count(logs('/rest/v1/rpc/admin_analytics')); $mutations=count(logs('/rest/v1/rpc/admin_mutate'));
+        $analytics=count(logs('/rest/v1/rpc/admin_analytics')); $mutations=count(logs('/rest/v1/rpc/admin_governance_decision'));
         expectRedirect(request('GET',['page'=>'dashboard']),'mfa');
         expectRedirect(request('POST',['page'=>'users'],['csrf'=>$csrf,'action'=>'user_status','record_id'=>$record,'version'=>$version,'active'=>'false','reason'=>'Testing authenticator gate']),'mfa');
         assertThat(count(logs('/rest/v1/rpc/admin_analytics'))===$analytics,'Analytics fetched before MFA.');
-        assertThat(count(logs('/rest/v1/rpc/admin_mutate'))===$mutations,'Mutation reached backend before MFA.');
+        assertThat(count(logs('/rest/v1/rpc/admin_governance_decision'))===$mutations,'Mutation reached backend before MFA.');
     });
     test('wrong factor and malformed OTP cannot create a challenge',function() use (&$csrf,$factor): void {
         $before=count(logs('/auth/v1/factors/'.$factor.'/challenge'));
@@ -333,7 +333,7 @@ try {
             assertThat(str_contains($form,'name="verified" value="false"'),'Expired credential form attempted to grant verification.');
             assertThat(str_contains($form,'name="record_id" value="'.$record.'"') && str_contains($form,'name="version" value="'.$version.'"'),'Revoke form is missing its credential identity/version.');
             expectRedirect(request('POST',['page'=>'providers'],['csrf'=>csrfToken($response),'action'=>'certificate_verify','record_id'=>$record,'version'=>$version,'verified'=>'false','reason'=>'Credential expired and requires renewed evidence']),'providers');
-            $entries=logs('/rest/v1/rpc/admin_mutate'); $entry=end($entries);
+            $entries=logs('/rest/v1/rpc/admin_governance_decision'); $entry=end($entries);
             assertThat($entry['token']==='fixture-access-aal2' && $entry['body']['action_name']==='certificate_verify' && $entry['body']['expected_version']===$version && $entry['body']['payload']['verified']==='false','Credential revocation did not preserve authenticated versioned mutation semantics.');
         } finally { file_put_contents($runtime.'/fixture-state.json','{}'); }
     });
@@ -364,10 +364,17 @@ try {
     });
     test('mutations use verified token and an explicit payload allowlist',function() use (&$csrf,$record,$version): void {
         expectRedirect(request('POST',['page'=>'users'],['csrf'=>$csrf,'action'=>'user_status','record_id'=>$record,'version'=>$version,'active'=>'false','reason'=>'Temporary suspension for investigation','role'=>'super_admin','unexpected'=>'secret']),'users');
-        $entries=logs('/rest/v1/rpc/admin_mutate'); $entry=end($entries);
+        $entries=logs('/rest/v1/rpc/admin_governance_decision'); $entry=end($entries);
         assertThat($entry['body']['payload']===['active'=>'false','reason'=>'Temporary suspension for investigation'],'Untrusted fields escaped the mutation allowlist.');
         assertThat($entry['body']['expected_version']===$version,'Concurrency version was not forwarded.');
         assertThat($entry['token']==='fixture-access-aal2','Mutation did not use verified administrator token.');
+    });
+    test('provider and review decisions use the scoped governance RPC', function() use (&$csrf,$record,$version): void {
+        foreach (['provider_verify'=>['providers','status','Pending'], 'review_moderate'=>['reviews','decision','hide']] as $action=>[$page,$field,$value]) {
+            expectRedirect(request('POST',['page'=>$page],['csrf'=>$csrf,'action'=>$action,'record_id'=>$record,'version'=>$version,$field=>$value,'reason'=>'Demo governance fixture review']),$page);
+            $entries=logs('/rest/v1/rpc/admin_governance_decision');
+            assertThat(end($entries)['body']['action_name']===$action,'Governance decision reached the wrong endpoint.');
+        }
     });
     test('new-category browser form forwards null identity and version',function() use (&$csrf): void {
         expectRedirect(request('POST',['page'=>'categories'],['csrf'=>$csrf,'action'=>'category_save','record_id'=>'','version'=>'','name'=>'Appliance repair','description'=>'Household appliance repair services','color'=>'#F97316','parent_id'=>'','display_order'=>'2','active'=>'true']),'categories');
@@ -396,19 +403,19 @@ try {
         expectStatus(request('POST',['page'=>'categories'],['csrf'=>$csrf,'action'=>'category_save','record_id'=>$record,'version'=>'not-a-valid-md5-version','name'=>'Plumbing','icon_option'=>'Icons.plumbing']),400);
     });
     test('invalid identifier, array version and array payload cannot reach mutation RPC',function() use (&$csrf,$record,$version): void {
-        $before=count(logs('/rest/v1/rpc/admin_mutate'));
+        $before=count(logs('/rest/v1/rpc/admin_governance_decision'));
         $base=['csrf'=>$csrf,'action'=>'user_status','record_id'=>$record,'version'=>$version,'active'=>'false','reason'=>'Testing invalid request shapes'];
         expectStatus(request('POST',['page'=>'users'],array_replace($base,['record_id'=>'not-a-uuid'])),400);
         expectStatus(request('POST',['page'=>'users'],array_replace($base,['record_id'=>['x'=>'y']])),400);
         expectStatus(request('POST',['page'=>'users'],array_replace($base,['version'=>['x'=>'y']])),400);
         expectStatus(request('POST',['page'=>'users'],array_replace($base,['reason'=>['x'=>'y']])),400);
-        assertThat(count(logs('/rest/v1/rpc/admin_mutate'))===$before,'Invalid request reached mutation RPC.');
+        assertThat(count(logs('/rest/v1/rpc/admin_governance_decision'))===$before,'Invalid request reached mutation RPC.');
     });
     test('GET cannot execute a mutation and unknown action fails',function() use (&$csrf): void {
-        $before=count(logs('/rest/v1/rpc/admin_mutate'));
+        $before=count(logs('/rest/v1/rpc/admin_governance_decision'));
         expectStatus(request('GET',['page'=>'users','action'=>'user_status','active'=>'false']),200);
         expectStatus(request('POST',['page'=>'users'],['csrf'=>$csrf,'action'=>'unsafe_operation']),400);
-        assertThat(count(logs('/rest/v1/rpc/admin_mutate'))===$before,'GET/unknown operation mutated data.');
+        assertThat(count(logs('/rest/v1/rpc/admin_governance_decision'))===$before,'GET/unknown operation mutated data.');
     });
     test('optimistic concurrency conflict is shown without success redirect',function() use (&$csrf,$record): void {
         $response=request('POST',['page'=>'users'],['csrf'=>$csrf,'action'=>'user_status','record_id'=>$record,'version'=>str_repeat('b',32),'active'=>'false','reason'=>'Testing stale form submission']);
