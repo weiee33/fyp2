@@ -69,3 +69,6 @@ supabase/.temp/
 .env
 .env.*
 !.env.example
+
+/.fyp2_evidence/
+/.local_viva_only.txt
