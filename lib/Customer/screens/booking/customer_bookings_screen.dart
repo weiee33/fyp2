@@ -1,4 +1,5 @@
 import '../../agent/agent_surface.dart';
+import '../../core/customer_theme.dart';
 import 'package:fyp2/Customer/widgets/customer_scaffold.dart';
 import 'package:fyp2/shared/localization/app_language.dart';
 import '../../widgets/booking_status.dart';
@@ -25,6 +26,7 @@ class _CustomerBookingsScreenState extends State<CustomerBookingsScreen> {
   final List<CustomerBooking> _bookings = [];
   bool _loading = false;
   bool _hasMore = true;
+  bool _refreshPending = false;
   String? _error;
   CustomerLiveUpdates? _updates;
   @override
@@ -43,7 +45,10 @@ class _CustomerBookingsScreenState extends State<CustomerBookingsScreen> {
   }
 
   Future<void> _load({bool reset = false}) async {
-    if (_loading) return;
+    if (_loading) {
+      if (reset) _refreshPending = true;
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;
@@ -69,7 +74,13 @@ class _CustomerBookingsScreenState extends State<CustomerBookingsScreen> {
         );
       }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() => _loading = false);
+        if (_refreshPending) {
+          _refreshPending = false;
+          await _load(reset: true);
+        }
+      }
     }
   }
 
@@ -124,12 +135,20 @@ class _CustomerBookingsScreenState extends State<CustomerBookingsScreen> {
               ),
             ..._bookings.map(
               (booking) => Card(
-                color: Colors.white,
+                color: booking.hasUnreadUpdate
+                    ? Color.alphaBlend(
+                        CustomerTheme.primary.withValues(alpha: 0.045),
+                        Colors.white,
+                      )
+                    : Colors.white,
                 margin: const EdgeInsets.only(bottom: 12),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                   side: BorderSide(
-                    color: booking.expiryTitle != null
+                    width: booking.hasUnreadUpdate ? 1.5 : 1,
+                    color: booking.hasUnreadUpdate
+                        ? CustomerTheme.primaryLight.withValues(alpha: 0.65)
+                        : booking.expiryTitle != null
                         ? const Color(0xFFF0C2BD)
                         : booking.paymentStatus == 'Success'
                         ? const Color(0xFFB7DFC8)
@@ -165,6 +184,18 @@ class _CustomerBookingsScreenState extends State<CustomerBookingsScreen> {
                                 ),
                               ),
                             ),
+                            if (booking.hasUnreadUpdate)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                ),
+                                child: Icon(
+                                  Icons.circle,
+                                  size: 10,
+                                  color: CustomerTheme.primary,
+                                  semanticLabel: tr('Unread booking update'),
+                                ),
+                              ),
                             const Icon(Icons.chevron_right, size: 20),
                           ],
                         ),

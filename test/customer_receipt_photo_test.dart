@@ -263,6 +263,57 @@ void main() {
       expect(t.takeException(), isNull);
     },
   );
+  testWidgets(
+    'only bookings with unread updates are highlighted after returning from details',
+    (t) async {
+      capture.pixel(t);
+      final a = fixtures.booking()..['has_unread_update'] = true;
+      final b = fixtures.booking()
+        ..['booking_id'] = 'other'
+        ..['service_name'] = 'Plumbing'
+        ..['has_unread_update'] = true;
+      final legacy = fixtures.booking()
+        ..['booking_id'] = 'legacy'
+        ..['service_name'] = 'Electrical';
+      await t.pumpWidget(
+        capture.app(
+          CustomerBookingsScreen(
+            transactions: CustomerTransactionService(
+              rpc: (name, params) async {
+                if (name == 'customer_bookings') return [a, b, legacy];
+                if (name != 'customer_booking_detail' ||
+                    params['p_booking_id'] != a['booking_id']) {
+                  throw StateError('Unexpected booking request');
+                }
+                return a;
+              },
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      final unread = find.byWidgetPredicate(
+        (w) => w is Icon && w.semanticLabel == 'Unread booking update',
+      );
+      Finder indicator(String service) => find.descendant(
+        of: find.ancestor(of: find.text(service), matching: find.byType(Card)),
+        matching: unread,
+      );
+      expect(indicator('House cleaning'), findsOneWidget);
+      expect(indicator('Plumbing'), findsOneWidget);
+      expect(indicator('Electrical'), findsNothing);
+      await capture.proof(t, 'bookings-unread-updates');
+      await t.tap(find.text('House cleaning'));
+      await t.pumpAndSettle();
+      expect(find.text('Booking Details'), findsOneWidget);
+      // Simulate the acknowledgement persisted by the detail screen's live service.
+      a['has_unread_update'] = false;
+      await t.pageBack();
+      await t.pumpAndSettle();
+      expect(indicator('House cleaning'), findsNothing);
+      expect(indicator('Plumbing'), findsOneWidget);
+    },
+  );
   testWidgets('paid details shows verified payment and process', (t) async {
     capture.pixel(t);
     await t.pumpWidget(

@@ -7,6 +7,7 @@ class CustomerBooking {
   CustomerBooking.fromJson(Map<String, dynamic> json)
     : data = Map.unmodifiable(json);
   String get id => data['booking_id'] as String;
+  bool get hasUnreadUpdate => data['has_unread_update'] == true;
   String get providerId => data['provider_id'] as String;
   String get serviceName => data['service_name']?.toString() ?? tr('Service');
   String get providerName =>
