@@ -14,9 +14,13 @@ update public.notifications set is_read=true where user_id=pg_temp.fixture_id('c
 select pg_temp.test_assert('booking badge clears after updates read',(public.customer_unread_counts()->>'bookings')::bigint=0);
 select public.customer_save_address('Home','Activity fixture one','Kuala Lumpur','Kuala Lumpur','50088',3.15,101.71,true);
 select public.customer_save_address('Office','Activity fixture two','Kuala Lumpur','Kuala Lumpur','50088',3.15,101.71,false);
+create temporary table activity_before_default as
+select notification_id from public.notifications where user_id=pg_temp.fixture_id('customer_user');
 select public.customer_set_default_address((select address_id from public.saved_addresses where address_line='Activity fixture two'));
 select pg_temp.test_assert('default switch keeps one address', (select count(*)=1 from public.saved_addresses where customer_id=pg_temp.fixture_id('customer_profile') and is_default));
-select pg_temp.test_assert('address change is recorded', exists(select 1 from public.notifications where title='Default address changed' and user_id=pg_temp.fixture_id('customer_user')));
+select pg_temp.test_assert('address change is recorded', exists(select 1 from public.notifications where title='Address updated' and event_key='customer.activity'
+ and message like '%Your default service address was updated.%' and user_id=pg_temp.fixture_id('customer_user')
+ and notification_id not in (select notification_id from activity_before_default)));
 select public.customer_delete_address((select address_id from public.saved_addresses where address_line='Activity fixture two'));
 select pg_temp.test_assert('address deletion is recorded',exists(select 1 from public.notifications where title='Address deleted' and user_id=pg_temp.fixture_id('customer_user')));
 select pg_temp.test_assert('deleting default selects replacement',(select count(*)=1 from public.saved_addresses where customer_id=pg_temp.fixture_id('customer_profile') and is_default));
