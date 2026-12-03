@@ -48,6 +48,12 @@ select pg_temp.test_assert('paid cancellation opens refund review without claimi
  public.customer_booking_detail(pg_temp.fpx_booking())->>'booking_status'='Cancelled'
  and public.customer_booking_detail(pg_temp.fpx_booking())->'payment'->>'payment_status'='Success'
  and jsonb_array_length(public.customer_booking_detail(pg_temp.fpx_booking())->'disputes')=1);
+-- The independent late-callback scenario takes place after this fixture's rebooking restriction.
+reset role;
+update private.customer_service_cooldowns set expires_at=clock_timestamp()-interval '1 second'
+where customer_id=pg_temp.fixture_id('customer_profile') and service_id=pg_temp.fixture_id('service');
+set local role authenticated;
+select pg_temp.login_as('customer_auth','aal1');
 insert into customer_module_ids values('late_booking',(public.customer_create_booking(pg_temp.fixture_id('service'),
  'eeeeeeee-0000-4000-8000-000000000011',(now() at time zone 'Asia/Kuala_Lumpur')::date+4,'09:00',null,'Medium',
  'eeeeeeee-0000-4000-8000-000000000013')->>'booking_id')::uuid);
