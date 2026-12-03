@@ -66,7 +66,7 @@ test('ordered profile preferences and provider directory execute in PostgreSQL',
   await db.exec(readFileSync(join(__dirname, '../migrations/20261106062433_customer_explore_preferences.sql'), 'utf8'));
   await db.exec(`alter table provider_profiles add service_latitude float8, add service_longitude float8, add service_radius_km int;
     create table saved_addresses(address_id uuid default gen_random_uuid(),customer_id uuid,coordinates text,is_default boolean);`);
-  await db.exec(readFileSync(join(__dirname, '../migrations/20261203113343_customer_directory_recommendations.sql'), 'utf8'));
+  await db.exec(readFileSync(join(__dirname, '../migrations/20261203120706_customer_directory_recommendations.sql'), 'utf8'));
   const save = (preferences) => db.query(
     "select private.customer_profile_update('Customer', '+60123456789', $1::text[])", [preferences]);
   const directory = async () => (await db.query('select private.customer_provider_directory() as result')).rows[0].result;
