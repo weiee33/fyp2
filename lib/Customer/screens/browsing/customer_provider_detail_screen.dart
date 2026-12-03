@@ -510,6 +510,8 @@ class ProviderAvatar extends StatelessWidget {
         child: photoUrl?.isNotEmpty == true
             ? Image.network(
                 photoUrl!,
+                cacheWidth: (size * MediaQuery.devicePixelRatioOf(context))
+                    .ceil(),
                 fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => fallback,
               )
