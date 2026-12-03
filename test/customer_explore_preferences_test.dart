@@ -22,6 +22,32 @@ class PreferredHome extends fixtures.HomeFixture {
   };
 }
 
+class RankedHome extends PreferredHome {
+  RankedHome(super.client);
+  @override
+  Future<List<Map<String, dynamic>>> getRecommendedProviders() async => [
+    {
+      'business_name': 'qa_verify_Workshop',
+      'service_name': 'Fixture repair',
+      'provider_id': 'p',
+      'base_price': 40,
+      'has_slots': true,
+      'in_coverage': true,
+      'distance_km': 2.31,
+      'overall_rating': 4.7,
+      'total_reviews': 5,
+    },
+    {
+      'business_name': 'qa_verify_Outside',
+      'service_name': 'Fixture cleaning',
+      'provider_id': 'q',
+      'base_price': 45,
+      'in_coverage': false,
+      'distance_km': 12.3,
+    },
+  ];
+}
+
 void main() {
   test(
     'Explore renders saved category keys regardless of the category name',
@@ -129,6 +155,32 @@ void main() {
     },
   );
 
+  testWidgets('provider cards explain verified ranking factors', (t) async {
+    capture.pixel(t);
+    await t.pumpWidget(
+      capture.app(
+        CustomerHomeScreen(
+          homeService: RankedHome(client),
+          addressService: fixtures.AddressFixture(client),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.scrollUntilVisible(
+      find.text('Within service radius'),
+      220,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Appointments within 7 days'), findsOneWidget);
+    expect(find.text('2.3 km from default address'), findsOneWidget);
+    await capture.proof(t, 'fr11-ranked-cards');
+    await t.scrollUntilVisible(
+      find.text('Outside service radius'),
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('12.3 km from default address'), findsOneWidget);
+  });
   testWidgets(
     'Explore expands other categories without changing saved preferences',
     (t) async {

@@ -1,4 +1,8 @@
 {
+  "Appointments within 7 days": ["七天内可预约", "Janji temu dalam 7 hari"],
+  "Within service radius": ["在服务半径内", "Dalam radius perkhidmatan"],
+  "Outside service radius": ["超出服务半径", "Di luar radius perkhidmatan"],
+  "{0} km from default address": ["距默认地址 {0} 公里", "{0} km dari alamat lalai"],
   "Unread booking update": ["未读预约动态", "Kemas kini tempahan belum dibaca"],
   "Booking expired": ["预约已过期", "Tempahan tamat tempoh"],
   "This appointment is no longer available.": ["此预约时段已失效。", "Janji temu ini tidak lagi tersedia."],

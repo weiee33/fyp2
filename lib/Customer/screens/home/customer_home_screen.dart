@@ -457,6 +457,15 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     ),
   );
 
+  Widget _reason(String label) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    decoration: BoxDecoration(
+      color: CustomerTheme.primarySurface,
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Text(label, style: Theme.of(context).textTheme.bodySmall),
+  );
+
   Widget _providerCard(Map<String, dynamic> provider) {
     final count = (provider['total_reviews'] as num?)?.toInt() ?? 0;
     final rating = (provider['overall_rating'] as num?)?.toDouble() ?? 0;
@@ -513,6 +522,26 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                               ]),
                       ),
                     ),
+                    if (provider['has_slots'] == true ||
+                        provider['distance_km'] is num)
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          if (provider['has_slots'] == true)
+                            _reason(tr('Appointments within 7 days')),
+                          if (provider['in_coverage'] == true)
+                            _reason(tr('Within service radius')),
+                          if (provider['in_coverage'] == false)
+                            _reason(tr('Outside service radius')),
+                          if (provider['distance_km'] case final num distance)
+                            _reason(
+                              tr('{0} km from default address', [
+                                distance.toStringAsFixed(1),
+                              ]),
+                            ),
+                        ],
+                      ),
                     Text(
                       tr("From RM {0}{1}", [
                         price.toStringAsFixed(2),
