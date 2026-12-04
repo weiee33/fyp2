@@ -193,177 +193,222 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
       backgroundColor: CustomerTheme.background,
       body: CustomerRefresh(
         onRefresh: _load,
-        child: ListView(
+        child: CustomScrollView(
           primary: true,
-          padding: EdgeInsets.only(bottom: CustomerNavInsets.bottomOf(context)),
           physics: customerScrollPhysics(context),
-          children: [
-            _header(),
-            if (_loading) const LinearProgressIndicator(),
+          slivers: [
+            SliverToBoxAdapter(child: _header()),
+            if (_loading)
+              const SliverToBoxAdapter(child: LinearProgressIndicator()),
             if (_error != null)
-              Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  children: [
-                    Text(tr(_error!), textAlign: TextAlign.center),
-                    TextButton(onPressed: _load, child: Text(tr('Retry'))),
-                  ],
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    children: [
+                      Text(tr(_error!), textAlign: TextAlign.center),
+                      TextButton(onPressed: _load, child: Text(tr('Retry'))),
+                    ],
+                  ),
                 ),
               ),
-            if (!_loading && _error == null)
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            tr('Service Categories'),
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
+            if (!_loading && _error == null) ...[
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              tr('Service Categories'),
+                              style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
-                        ),
-                        TextButton(
-                          onPressed: () {
-                            _search.clear();
-                            _browse();
-                          },
-                          child: Text(tr('View all')),
-                        ).agent('All services'),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    if (_categories.isEmpty)
-                      Text(tr('No service categories are available yet.')),
-                    AnimatedSize(
-                      duration:
-                          MediaQuery.disableAnimationsOf(context) ||
-                              MediaQuery.accessibleNavigationOf(context)
-                          ? Duration.zero
-                          : const Duration(milliseconds: 320),
-                      curve: Curves.easeInOutCubic,
-                      alignment: Alignment.topCenter,
-                      child: LayoutBuilder(
-                        builder: (_, constraints) {
-                          final columns = constraints.maxWidth >= 500 ? 4 : 3;
-                          final width =
-                              (constraints.maxWidth - (columns - 1) * 8) /
-                              columns;
-                          return Wrap(
-                            spacing: 8,
-                            runSpacing: 12,
-                            children: categories
-                                .map(
-                                  (category) => SizedBox(
-                                    width: width,
-                                    height:
-                                        80 +
-                                        40 *
-                                            MediaQuery.textScalerOf(
-                                              context,
-                                            ).scale(1),
-                                    child: Card(
-                                      margin: EdgeInsets.zero,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(14),
-                                        side: const BorderSide(
-                                          color: Color(0xFFE9E3DE),
-                                        ),
-                                      ),
-                                      child: InkWell(
-                                        borderRadius: BorderRadius.circular(12),
-                                        onTap: () => _browse(
-                                          category:
-                                              category['category_name']
-                                                  as String,
-                                        ),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 6,
-                                            vertical: 14,
-                                          ),
-                                          child: Column(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            children: [
-                                              Icon(
-                                                categoryIconForKey(
-                                                  category['icon_url'],
-                                                ),
-                                                color: CustomerTheme.primary,
-                                                size: 32,
-                                              ),
-                                              const SizedBox(height: 8),
-                                              Expanded(
-                                                child: Center(
-                                                  child: Text(
-                                                    tr(
-                                                      category['category_name']
-                                                          as String,
-                                                    ),
-                                                    textAlign: TextAlign.center,
-                                                    maxLines: 2,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ).agent(category['category_name'] as String),
-                                    ),
-                                  ),
-                                )
-                                .toList(),
-                          );
-                        },
+                          TextButton(
+                            onPressed: () {
+                              _search.clear();
+                              _browse();
+                            },
+                            child: Text(tr('View all')),
+                          ).agent('All services'),
+                        ],
                       ),
-                    ),
-                    if (preferred.length < all.length)
-                      TextButton(
-                        key: const ValueKey('explore-other-categories'),
-                        onPressed: () => setState(
-                          () => _showOtherCategories = !_showOtherCategories,
-                        ),
-                        child: Text(
-                          _showOtherCategories
-                              ? tr('Show preferred services')
-                              : tr('Show other services'),
-                        ),
-                      ),
-                    const SizedBox(height: 28),
-                    Text(
-                      tr('Verified Providers'),
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-
-                    const SizedBox(height: 12),
-                    if (_providers.isEmpty)
-                      Text(
-                        tr(
-                          _preferences.isEmpty
-                              ? 'No verified providers with available services yet.'
-                              : 'No verified providers match your preferences yet. Browse all services to explore more.',
-                        ),
-                      ),
-                    ..._providers.map(_providerCard),
-                    const SizedBox(height: 12),
-                  ],
+                      const SizedBox(height: 8),
+                      if (_categories.isEmpty)
+                        Text(tr('No service categories are available yet.')),
+                    ],
+                  ),
                 ),
               ),
+              if (preferred.length < all.length)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        AnimatedSize(
+                          duration:
+                              MediaQuery.disableAnimationsOf(context) ||
+                                  MediaQuery.accessibleNavigationOf(context)
+                              ? Duration.zero
+                              : const Duration(milliseconds: 320),
+                          curve: Curves.easeInOutCubic,
+                          alignment: Alignment.topCenter,
+                          child: LayoutBuilder(
+                            builder: (_, constraints) {
+                              final columns = constraints.maxWidth >= 500
+                                  ? 4
+                                  : 3;
+                              final width =
+                                  (constraints.maxWidth - (columns - 1) * 8) /
+                                  columns;
+                              return Wrap(
+                                spacing: 8,
+                                runSpacing: 12,
+                                children: categories
+                                    .map(
+                                      (category) => SizedBox(
+                                        width: width,
+                                        height:
+                                            80 +
+                                            40 *
+                                                MediaQuery.textScalerOf(
+                                                  context,
+                                                ).scale(1),
+                                        child: _categoryCard(category),
+                                      ),
+                                    )
+                                    .toList(),
+                              );
+                            },
+                          ),
+                        ),
+
+                        TextButton(
+                          key: const ValueKey('explore-other-categories'),
+                          onPressed: () => setState(
+                            () => _showOtherCategories = !_showOtherCategories,
+                          ),
+                          child: Text(
+                            _showOtherCategories
+                                ? tr('Show preferred services')
+                                : tr('Show other services'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  sliver: SliverLayoutBuilder(
+                    builder: (context, constraints) {
+                      return SliverGrid.builder(
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: constraints.crossAxisExtent >= 500
+                              ? 4
+                              : 3,
+                          mainAxisSpacing: 12,
+                          crossAxisSpacing: 8,
+                          mainAxisExtent:
+                              80 +
+                              40 * MediaQuery.textScalerOf(context).scale(1),
+                        ),
+                        itemCount: categories.length,
+                        itemBuilder: (_, index) =>
+                            _categoryCard(categories[index]),
+                      );
+                    },
+                  ),
+                ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 28),
+                      Text(
+                        tr('Verified Providers'),
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+
+                      const SizedBox(height: 12),
+                      if (_providers.isEmpty)
+                        Text(
+                          tr(
+                            _preferences.isEmpty
+                                ? 'No verified providers with available services yet.'
+                                : 'No verified providers match your preferences yet. Browse all services to explore more.',
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                sliver: SliverList.builder(
+                  itemCount: _providers.length,
+                  itemBuilder: (_, index) => _providerCard(_providers[index]),
+                ),
+              ),
+            ],
+            SliverToBoxAdapter(
+              child: SizedBox(height: 28 + CustomerNavInsets.bottomOf(context)),
+            ),
           ],
         ),
       ),
     );
   }
+
+  Widget _categoryCard(Map<String, dynamic> category) => Card(
+    margin: EdgeInsets.zero,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14),
+      side: const BorderSide(color: Color(0xFFE9E3DE)),
+    ),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () => _browse(category: category['category_name'] as String),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 14),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              categoryIconForKey(category['icon_url']),
+              color: CustomerTheme.primary,
+              size: 32,
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: Center(
+                child: Text(
+                  tr(category['category_name'] as String),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ).agent(category['category_name'] as String),
+  );
 
   Widget _header() => Container(
     padding: EdgeInsets.fromLTRB(
