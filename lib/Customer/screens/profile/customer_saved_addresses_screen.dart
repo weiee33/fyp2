@@ -91,8 +91,9 @@ class _CustomerSavedAddressesScreenState
         ],
       ),
     );
-    if (confirmed == true && mounted)
+    if (confirmed == true && mounted) {
       await _change(() => _service.deleteAddress(row['address_id'].toString()));
+    }
   }
 
   @override
@@ -118,9 +119,10 @@ class _CustomerSavedAddressesScreenState
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: _addresses,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting)
+          if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
-          if (snapshot.hasError)
+          }
+          if (snapshot.hasError) {
             return Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -130,6 +132,7 @@ class _CustomerSavedAddressesScreenState
                 ],
               ),
             );
+          }
           final rows = snapshot.data ?? [];
           return CustomerRefresh(
             onRefresh: _reload,

@@ -7,8 +7,9 @@ class CustomerAccountService {
   Future<void> deleteAccount(String password) async {
     final supabase = client ?? Supabase.instance.client;
     _deletionToken ??= supabase.auth.currentSession?.accessToken;
-    if (_deletionToken == null)
+    if (_deletionToken == null) {
       throw const FormatException('Please sign in again.');
+    }
     try {
       final response = await supabase.functions.invoke(
         'customer-delete-account',

@@ -53,14 +53,16 @@ class Recovery extends CustomerRecoveryService {
   @override
   Future<void> verifyCurrentPassword(String email, String password) async {
     checks++;
-    if (password != 'correct-current')
+    if (password != 'correct-current') {
       throw const FormatException('Current password is incorrect.');
+    }
   }
 
   @override
   Future<void> requestCode(String email) async {
-    if (rejected)
+    if (rejected) {
       throw const FormatException('No registered customer account.');
+    }
     sends++;
   }
 

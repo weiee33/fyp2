@@ -60,7 +60,8 @@ class CustomerLiveUpdates extends WidgetsBindingObserver {
     _debounce?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     final channel = _channel;
-    if (channel != null)
+    if (channel != null) {
       unawaited(Supabase.instance.client.removeChannel(channel));
+    }
   }
 }

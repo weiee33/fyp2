@@ -204,7 +204,7 @@ class _CustomerBookingDetailScreenState
     );
     if (!mounted || id == null) return;
     await _load();
-    if (mounted)
+    if (mounted) {
       await Navigator.push(
         context,
         MaterialPageRoute(
@@ -214,6 +214,7 @@ class _CustomerBookingDetailScreenState
           ),
         ),
       );
+    }
   }
 
   @override

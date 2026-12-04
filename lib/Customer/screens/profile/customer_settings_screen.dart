@@ -20,8 +20,9 @@ Future<void> customerSignOut(BuildContext context) async {
     context,
     title: tr('Log out?'),
     message: tr('You can sign in again with your email and password.'),
-  ))
+  )) {
     return;
+  }
   try {
     try {
       await CustomerPushService.instance.unregister();
@@ -164,11 +165,12 @@ class _SecurityState extends State<CustomerAccountSecurityScreen> {
   Future<void> _load() async {
     try {
       final p = await _service.getProfileData();
-      if (mounted)
+      if (mounted) {
         setState(() {
           _profile = p;
           _error = null;
         });
+      }
     } catch (e) {
       if (mounted) {
         setState(() => _error = CustomerDialogs.errorMessage(e));

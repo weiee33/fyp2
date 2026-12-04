@@ -162,8 +162,9 @@ void main() {
           find.text('Continue to payment'),
           state == 'Confirmed' ? findsOneWidget : findsNothing,
         );
-        if (state == 'Completed')
+        if (state == 'Completed') {
           await tester.scrollUntilVisible(find.text('Write a review'), 250);
+        }
         expect(
           find.text('Write a review'),
           state == 'Completed' ? findsOneWidget : findsNothing,

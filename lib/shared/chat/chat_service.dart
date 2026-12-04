@@ -211,11 +211,12 @@ class ChatUpdates extends WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _schedule();
-      if (service.isLive)
+      if (service.isLive) {
         _poll ??= Timer.periodic(
           const Duration(seconds: 20),
           (_) => _schedule(),
         );
+      }
     } else {
       _poll?.cancel();
       _poll = null;

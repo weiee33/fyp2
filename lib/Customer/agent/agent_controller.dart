@@ -373,13 +373,15 @@ class AgentOverlayController extends ChangeNotifier
         if (action.action == 'scroll_down' || action.action == 'scroll_up') {
           await _waitForPanel(epoch, user);
           if (!_valid(epoch, user)) return;
-          if (list == null)
+          if (list == null) {
             throw const FormatException('This list is unavailable.');
+          }
           if (!identical(surface, AgentSurface.current) ||
               !surface.widget.ready ||
               !identical(list, surface.listPosition) ||
-              list.pixels != observedOffset)
+              list.pixels != observedOffset) {
             continue;
+          }
           final direction = action.action == 'scroll_down' ? 1 : -1;
           final next = (list.pixels + direction * list.viewportDimension * .78)
               .clamp(list.minScrollExtent, list.maxScrollExtent)

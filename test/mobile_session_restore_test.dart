@@ -239,7 +239,7 @@ void main() {
       Future<void> boot() async {
         await Supabase.initialize(
           url: 'https://fixture.invalid',
-          anonKey: 'fixture-key',
+          publishableKey: 'fixture-key',
           httpClient: fixture.transport(),
           debug: false,
           authOptions: const FlutterAuthClientOptions(

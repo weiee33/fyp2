@@ -40,8 +40,9 @@ class _DeleteState extends State<CustomerDeleteAccountScreen> {
       message: tr(
         'Your login, saved addresses, photo and personal profile will be removed. Your sent chat text and review text will be removed. Anonymized booking, payment and rating records remain for transaction history. This cannot be undone. You must wait 14 days before registering with this email again.',
       ),
-    ))
+    )) {
       return;
+    }
     if (!mounted) return;
     setState(() => _busy = true);
     try {
@@ -56,12 +57,13 @@ class _DeleteState extends State<CustomerDeleteAccountScreen> {
           'Your account has been deleted. You can register with this email again after 14 days.',
         ),
       );
-      if (mounted)
+      if (mounted) {
         Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(builder: (_) => const PortalEntryScreen()),
           (_) => false,
         );
+      }
     } catch (e) {
       if (mounted) {
         setState(() => _busy = false);

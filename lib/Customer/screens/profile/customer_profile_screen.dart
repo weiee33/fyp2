@@ -35,11 +35,12 @@ class _ProfileState extends State<CustomerProfileScreen> {
   Future<void> _load() async {
     try {
       final p = await _service.getProfileData();
-      if (mounted)
+      if (mounted) {
         setState(() {
           _profile = p;
           _error = null;
         });
+      }
     } catch (e) {
       if (mounted) {
         setState(() => _error = CustomerDialogs.errorMessage(e));

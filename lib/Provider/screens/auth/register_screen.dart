@@ -26,7 +26,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _obscurePassword = true;
 
   static const _primaryColor = Color(0xFFF97316); // Orange
-  static const _accentColor = Color(0xFFFFF7ED); // Light orange tint
 
   @override
   void dispose() {

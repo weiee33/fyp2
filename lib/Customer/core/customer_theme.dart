@@ -60,7 +60,6 @@ class CustomerTheme {
         seedColor: primary,
         primary: primary,
         surface: cardColor,
-        background: background,
         error: danger,
       ),
       appBarTheme: const AppBarTheme(

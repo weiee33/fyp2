@@ -155,8 +155,9 @@ class CustomerPushService with WidgetsBindingObserver {
       }
       if (user == null) return;
       final token = await FirebaseMessaging.instance.getToken();
-      if (token == null || !_active || _client.auth.currentUser?.id != user)
+      if (token == null || !_active || _client.auth.currentUser?.id != user) {
         return;
+      }
       await _client.rpc(
         'customer_register_push',
         params: {'p_token': token, 'p_language': AppLanguage.instance.code},
@@ -209,8 +210,9 @@ class CustomerPushService with WidgetsBindingObserver {
           .select('notification_id')
           .eq('notification_id', id)
           .maybeSingle();
-      if (row == null || !_active || _client.auth.currentUser?.id != user)
+      if (row == null || !_active || _client.auth.currentUser?.id != user) {
         return;
+      }
       await _local.show(
         id.hashCode & 0x7fffffff,
         message.notification?.title ?? tr('Booking Update'),
@@ -240,8 +242,9 @@ class CustomerPushService with WidgetsBindingObserver {
     if (!_active ||
         context == null ||
         !context.mounted ||
-        _client.auth.currentUser == null)
+        _client.auth.currentUser == null) {
       return;
+    }
     _pending = null;
     final user = _client.auth.currentUser!.id;
     try {
@@ -253,8 +256,9 @@ class CustomerPushService with WidgetsBindingObserver {
       if (row == null ||
           !context.mounted ||
           !_active ||
-          _client.auth.currentUser?.id != user)
+          _client.auth.currentUser?.id != user) {
         return;
+      }
       final supportId = CustomerNotificationContent.supportId(row);
       final bookingId = row['booking_id'] as String?;
       if (supportId == null && bookingId == null) return;

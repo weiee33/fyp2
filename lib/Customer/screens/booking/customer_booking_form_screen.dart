@@ -86,8 +86,9 @@ class _CustomerBookingFormScreenState extends State<CustomerBookingFormScreen> {
         );
       }
     } finally {
-      if (mounted && request == _slotRequest)
+      if (mounted && request == _slotRequest) {
         setState(() => _loadingSlots = false);
+      }
     }
   }
 
@@ -152,11 +153,12 @@ class _CustomerBookingFormScreenState extends State<CustomerBookingFormScreen> {
           ),
       ],
     );
-    if (value != null && mounted)
+    if (value != null && mounted) {
       setState(() {
         _addressId = value;
         _requestId = CustomerTransactionService.newRequestId();
       });
+    }
   }
 
   Future<void> _chooseDate() async {

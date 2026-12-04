@@ -99,8 +99,9 @@ class _CustomerServiceListScreenState extends State<CustomerServiceListScreen> {
         message: _error!,
       );
     } finally {
-      if (mounted && request == _requestVersion)
+      if (mounted && request == _requestVersion) {
         setState(() => _loading = false);
+      }
     }
   }
 

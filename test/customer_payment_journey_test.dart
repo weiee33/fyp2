@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,7 +34,7 @@ void main() {
       final service = CustomerTransactionService(
         rpc: (_, p) async => fixtures.booking(status: 'Confirmed'),
         invoke: (_, p) async {
-          if (!configured)
+          if (!configured) {
             throw const FunctionException(
               status: 503,
               details: {
@@ -43,6 +42,7 @@ void main() {
                 'error': 'Bank checkout is temporarily unavailable.',
               },
             );
+          }
           return {
             'checkout_url': 'https://checkout.stripe.com/c/pay/cs_test_fixture',
             'test_mode': true,

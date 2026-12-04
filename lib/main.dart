@@ -29,7 +29,7 @@ Future<void> _initializeOnce() async {
   await AppLanguage.instance.load();
   await Supabase.initialize(
     url: SupabaseConfig.url,
-    anonKey: SupabaseConfig.anonKey,
+    publishableKey: SupabaseConfig.anonKey,
   );
   await CustomerPushService.instance.initialize();
   CustomerAccess.instance.initialize(Supabase.instance.client);

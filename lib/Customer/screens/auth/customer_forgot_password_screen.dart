@@ -71,8 +71,9 @@ class _RecoveryState extends State<CustomerForgotPasswordScreen> {
     final currentPassword = _currentPassword.text;
     setState(() => _busy = true);
     try {
-      if (widget.requireCurrentPassword)
+      if (widget.requireCurrentPassword) {
         await _service.verifyCurrentPassword(email, currentPassword);
+      }
       if (!mounted) return;
       await _service.requestCode(email);
       if (!mounted) return;
@@ -154,11 +155,12 @@ class _RecoveryState extends State<CustomerForgotPasswordScreen> {
         await CustomerDialogs.error(context, e);
       }
     } finally {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _busy = false;
           _committing = false;
         });
+      }
     }
   }
 

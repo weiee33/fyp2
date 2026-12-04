@@ -19,15 +19,18 @@ class CustomerImageService {
           signature.length,
           (i) => bytes[i] == signature[i],
         ).every((match) => match);
-    if ((ext == 'jpg' || ext == 'jpeg') && starts([0xff, 0xd8, 0xff]))
+    if ((ext == 'jpg' || ext == 'jpeg') && starts([0xff, 0xd8, 0xff])) {
       return 'image/jpeg';
-    if (ext == 'png' && starts([137, 80, 78, 71, 13, 10, 26, 10]))
+    }
+    if (ext == 'png' && starts([137, 80, 78, 71, 13, 10, 26, 10])) {
       return 'image/png';
+    }
     if (ext == 'webp' &&
         bytes.length >= 12 &&
         starts([82, 73, 70, 70]) &&
-        String.fromCharCodes(bytes.sublist(8, 12)) == 'WEBP')
+        String.fromCharCodes(bytes.sublist(8, 12)) == 'WEBP') {
       return 'image/webp';
+    }
     throw const FormatException('Choose a JPEG, PNG or WebP image.');
   }
 

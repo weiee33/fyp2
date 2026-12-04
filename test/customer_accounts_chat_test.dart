@@ -1,7 +1,6 @@
 import 'package:fyp2/Customer/screens/home/customer_root_nav_screen.dart';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:flutter/services.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
@@ -200,21 +199,23 @@ void main() {
                   }, 403)
                 : response(session());
           }
-          if (request.url.path.endsWith('/account_identity'))
+          if (request.url.path.endsWith('/account_identity')) {
             return response({
               'role': ['provider', 'admin'].contains(scenario)
                   ? scenario
                   : 'customer',
               'user_id': 'different-app-id',
             });
+          }
           if (request.url.path.endsWith('/user')) {
             updates++;
             expect(
               jsonDecode(request.body)['password'],
               'fixture-new-password',
             );
-            if (scenario == 'update_retry' && updates == 1)
+            if (scenario == 'update_retry' && updates == 1) {
               return response({'msg': 'Temporary failure'}, 500);
+            }
             return response(session()['user']);
           }
           if (request.url.path.endsWith('/logout')) return response({});
@@ -470,7 +471,7 @@ void main() {
       final attempts = <Map<String, dynamic>>[];
       final service = ChatService(
         rpc: (name, p) async {
-          if (name == 'chat_history')
+          if (name == 'chat_history') {
             return {
               'peer_name': 'Local Cleaners',
               'can_send': true,
@@ -478,11 +479,13 @@ void main() {
               'cleared_through': 0,
               'messages': <dynamic>[],
             };
+          }
           if (name == 'chat_manage') return null;
           if (name == 'chat_send') {
             attempts.add({...p});
-            if (attempts.length == 1)
+            if (attempts.length == 1) {
               throw const PostgrestException(message: 'Please retry');
+            }
             return {
               'message_id': 1,
               'body': p['p_body'],
@@ -527,7 +530,7 @@ void main() {
     var pinned = false;
     final service = ChatService(
       rpc: (name, p) async {
-        if (name == 'chat_inbox')
+        if (name == 'chat_inbox') {
           return [
             {
               'conversation_id': 'chat',
@@ -537,7 +540,8 @@ void main() {
               'unread_count': 2,
             },
           ];
-        if (name == 'chat_provider_search')
+        }
+        if (name == 'chat_provider_search') {
           return [
             {
               'provider_id': 'provider',
@@ -545,6 +549,7 @@ void main() {
               'city': 'Kuala Lumpur',
             },
           ];
+        }
         if (name == 'chat_manage') {
           actions.add(p['p_action']);
           pinned = p['p_action'] == 'pin';
@@ -585,7 +590,7 @@ void main() {
       final service = ChatService(
         rpc: (name, p) async {
           if (name == 'chat_manage') return null;
-          if (name == 'chat_history')
+          if (name == 'chat_history') {
             return {
               'peer_name': 'Provider',
               'can_send': true,
@@ -607,6 +612,7 @@ void main() {
                   },
               ],
             };
+          }
           throw StateError(name);
         },
       );
@@ -642,7 +648,7 @@ void main() {
         final actions = <String>[];
         final service = ChatService(
           rpc: (name, p) async {
-            if (name == 'chat_inbox')
+            if (name == 'chat_inbox') {
               return [
                 {
                   'conversation_id': 'chat',
@@ -653,6 +659,7 @@ void main() {
                   'unread_count': 2,
                 },
               ];
+            }
             if (name == 'chat_manage') {
               actions.add(p['p_action'] as String);
               return null;
