@@ -124,12 +124,12 @@ insert into public.admin_profiles(admin_id,user_id,admin_role_level) values
  (pg_temp.fixture_id('staff_profile'),pg_temp.fixture_id('staff_user'),'staff');
 insert into public.customer_profiles(customer_id,user_id)
 values(pg_temp.fixture_id('customer_profile'),pg_temp.fixture_id('customer_user'));
-insert into public.provider_profiles(provider_id,user_id,business_name,business_license)
-values(pg_temp.fixture_id('provider_profile'),pg_temp.fixture_id('provider_user'),'__Admin Regression Services','QA-LICENCE-0001');
-insert into public.service_categories(category_id,category_name,parent_category_id,color_code) values
- (pg_temp.fixture_id('root_category'),'__Admin Regression Root',null,'#EA580C'),
- (pg_temp.fixture_id('child_category'),'__Admin Regression Child',pg_temp.fixture_id('root_category'),'#EA580C'),
- (pg_temp.fixture_id('unused_category'),'__Admin Regression Unused',null,'#EA580C');
+insert into public.provider_profiles(provider_id,user_id,business_name)
+values(pg_temp.fixture_id('provider_profile'),pg_temp.fixture_id('provider_user'),'__Admin Regression Services');
+insert into public.service_categories(category_id,category_name,parent_category_id) values
+ (pg_temp.fixture_id('root_category'),'__Admin Regression Root',null),
+ (pg_temp.fixture_id('child_category'),'__Admin Regression Child',pg_temp.fixture_id('root_category')),
+ (pg_temp.fixture_id('unused_category'),'__Admin Regression Unused',null);
 insert into public.services(service_id,provider_id,category_id,service_name,description,base_price)
 values(pg_temp.fixture_id('service'),pg_temp.fixture_id('provider_profile'),pg_temp.fixture_id('child_category'),
  '__Admin Regression Service','Synthetic fixture for transactional database tests',100);
@@ -216,22 +216,22 @@ select pg_temp.test_error('list rejects null page','select public.admin_list(''u
 select pg_temp.test_error('mutation rejects non-object JSON','select public.admin_mutate(''category_save'',null,null,''[]''::jsonb)','P0001','Invalid form data');
 select pg_temp.test_error('mutation rejects SQL-null JSON','select public.admin_mutate(''category_save'',null,null,null)','P0001','Invalid form data');
 select pg_temp.test_error('user status rejects missing active',
- 'select public.admin_mutate(''user_status'',pg_temp.fixture_id(''customer_user''),public.admin_detail(''users'',pg_temp.fixture_id(''customer_user''))->>''version'',''{"reason":"Regression validation reason"}''::jsonb)','P0001','Invalid account status');
+ 'select public.admin_governance_decision(''user_status'',pg_temp.fixture_id(''customer_user''),public.admin_detail(''users'',pg_temp.fixture_id(''customer_user''))->>''version'',''{"reason":"Regression validation reason"}''::jsonb)','P0001','Invalid account status');
 select pg_temp.test_error('provider verification rejects null status',
- 'select public.admin_mutate(''provider_verify'',pg_temp.fixture_id(''provider_profile''),public.admin_detail(''providers'',pg_temp.fixture_id(''provider_profile''))->>''version'',''{"status":null,"reason":"Regression validation reason"}''::jsonb)','P0001','Invalid verification status');
+ 'select public.admin_governance_decision(''provider_verify'',pg_temp.fixture_id(''provider_profile''),public.admin_detail(''providers'',pg_temp.fixture_id(''provider_profile''))->>''version'',''{"status":null,"reason":"Regression validation reason"}''::jsonb)','P0001','Invalid verification status');
 select pg_temp.test_error('review moderation rejects missing decision',
- 'select public.admin_mutate(''review_moderate'',pg_temp.fixture_id(''review5''),public.admin_detail(''reviews'',pg_temp.fixture_id(''review5''))->>''version'',''{"reason":"Regression validation reason"}''::jsonb)','P0001','Invalid moderation decision');
+ 'select public.admin_governance_decision(''review_moderate'',pg_temp.fixture_id(''review5''),public.admin_detail(''reviews'',pg_temp.fixture_id(''review5''))->>''version'',''{"reason":"Regression validation reason"}''::jsonb)','P0001','Invalid moderation decision');
 select pg_temp.test_error('category saving rejects missing activity',
  'select public.admin_mutate(''category_save'',null,null,''{"name":"Missing activity"}''::jsonb)','P0001','Invalid category status');
 select pg_temp.test_error('certificate verification rejects missing choice',
- 'select public.admin_mutate(''certificate_verify'',pg_temp.fixture_id(''credential_current''),(select c->>''version'' from jsonb_array_elements(public.admin_detail(''providers'',pg_temp.fixture_id(''provider_profile''))->''certifications'') c where c->>''certification_id''=pg_temp.fixture_id(''credential_current'')::text),''{"reason":"Regression validation reason"}''::jsonb)','P0001','Invalid verification choice');
+ 'select public.admin_governance_decision(''certificate_verify'',pg_temp.fixture_id(''credential_current''),(select c->>''version'' from jsonb_array_elements(public.admin_detail(''providers'',pg_temp.fixture_id(''provider_profile''))->''certifications'') c where c->>''certification_id''=pg_temp.fixture_id(''credential_current'')::text),''{"reason":"Regression validation reason"}''::jsonb)','P0001','Invalid verification choice');
 select pg_temp.test_error('mutation rejects stale version',
- 'select public.admin_mutate(''user_status'',pg_temp.fixture_id(''customer_user''),''stale-version'',''{"active":false,"reason":"Regression suspension reason"}''::jsonb)','40001','changed');
+ 'select public.admin_governance_decision(''user_status'',pg_temp.fixture_id(''customer_user''),''stale-version'',''{"active":false,"reason":"Regression suspension reason"}''::jsonb)','40001','changed');
 select pg_temp.test_error('administrator accounts cannot be suspended',
- 'select public.admin_mutate(''user_status'',pg_temp.fixture_id(''staff_user''),public.admin_detail(''users'',pg_temp.fixture_id(''staff_user''))->>''version'',''{"active":false,"reason":"Regression suspension reason"}''::jsonb)','P0001','Administrator accounts');
+ 'select public.admin_governance_decision(''user_status'',pg_temp.fixture_id(''staff_user''),public.admin_detail(''users'',pg_temp.fixture_id(''staff_user''))->>''version'',''{"active":false,"reason":"Regression suspension reason"}''::jsonb)','P0001','Administrator accounts');
 
 -- All mutations use the version obtained through the actual public read API.
-select public.admin_mutate('user_status',pg_temp.fixture_id('customer_user'),
+select public.admin_governance_decision('user_status',pg_temp.fixture_id('customer_user'),
  public.admin_detail('users',pg_temp.fixture_id('customer_user'))->>'version',
  '{"active":false,"reason":"Regression suspension reason"}');
 select pg_temp.test_assert('suspension changes application state',(public.admin_detail('users',pg_temp.fixture_id('customer_user'))->>'is_active')::boolean=false);
@@ -244,7 +244,7 @@ do $$declare changed integer; begin
  perform pg_temp.test_assert('suspended customer cannot update own profile',changed=0);
 end $$;
 select pg_temp.login_as('super_auth');
-select public.admin_mutate('user_status',pg_temp.fixture_id('customer_user'),
+select public.admin_governance_decision('user_status',pg_temp.fixture_id('customer_user'),
  public.admin_detail('users',pg_temp.fixture_id('customer_user'))->>'version',
  '{"active":true,"reason":"Regression reactivation reason"}');
 
@@ -268,15 +268,21 @@ select pg_temp.test_error('unused category can be deleted',
 
 -- An expired credential must be rejectable, while new approval requires a current document.
 select pg_temp.test_error('expired credential cannot be approved',
- 'select public.admin_mutate(''certificate_verify'',pg_temp.fixture_id(''credential_expired''),(select c->>''version'' from jsonb_array_elements(public.admin_detail(''providers'',pg_temp.fixture_id(''provider_profile''))->''certifications'') c where c->>''certification_id''=pg_temp.fixture_id(''credential_expired'')::text),''{"verified":true,"reason":"Regression credential review"}''::jsonb)','P0001','current credential');
-select public.admin_mutate('certificate_verify',pg_temp.fixture_id('credential_expired'),
+ 'select public.admin_governance_decision(''certificate_verify'',pg_temp.fixture_id(''credential_expired''),(select c->>''version'' from jsonb_array_elements(public.admin_detail(''providers'',pg_temp.fixture_id(''provider_profile''))->''certifications'') c where c->>''certification_id''=pg_temp.fixture_id(''credential_expired'')::text),''{"verified":true,"reason":"Regression credential review"}''::jsonb)','P0001','current credential');
+select public.admin_governance_decision('certificate_verify',pg_temp.fixture_id('credential_expired'),
  (select c->>'version' from jsonb_array_elements(public.admin_detail('providers',pg_temp.fixture_id('provider_profile'))->'certifications') c where c->>'certification_id'=pg_temp.fixture_id('credential_expired')::text),
  '{"verified":false,"reason":"Regression expired credential revocation"}');
 select pg_temp.test_assert('expired credential verification can be revoked',
  (select (c->>'is_verified')::boolean=false from jsonb_array_elements(public.admin_detail('providers',pg_temp.fixture_id('provider_profile'))->'certifications') c where c->>'certification_id'=pg_temp.fixture_id('credential_expired')::text));
 
+-- Approve the fixture's current certificate through the customer-governance endpoint.
+select public.admin_governance_decision('certificate_verify',pg_temp.fixture_id('credential_current'),
+ (select c->>'version' from jsonb_array_elements(public.admin_detail('providers',pg_temp.fixture_id('provider_profile'))->'certifications') c
+  where c->>'certification_id'=pg_temp.fixture_id('credential_current')::text),
+ '{"verified":true,"reason":"Regression current credential inspection"}');
+
 -- Admin account and verification changes must affect actual marketplace discovery.
-select public.admin_mutate('provider_verify',pg_temp.fixture_id('provider_profile'),
+select public.admin_governance_decision('provider_verify',pg_temp.fixture_id('provider_profile'),
  public.admin_detail('providers',pg_temp.fixture_id('provider_profile'))->>'version',
  '{"status":"Verified","reason":"Regression provider licence review"}');
 set local role anon;
@@ -288,7 +294,7 @@ select pg_temp.test_assert('anonymous can discover verified active service',
  (select count(*)=1 from public.services where service_id=pg_temp.fixture_id('service')));
 set local role authenticated;
 select pg_temp.login_as('super_auth');
-select public.admin_mutate('user_status',pg_temp.fixture_id('provider_user'),
+select public.admin_governance_decision('user_status',pg_temp.fixture_id('provider_user'),
  public.admin_detail('users',pg_temp.fixture_id('provider_user'))->>'version',
  '{"active":false,"reason":"Regression provider account suspension"}');
 select pg_temp.login_as('customer_auth');
@@ -297,17 +303,17 @@ select pg_temp.test_assert('suspended provider is removed from customer discover
 select pg_temp.test_assert('suspended provider service is removed from customer discovery',
  (select count(*)=0 from public.services where service_id=pg_temp.fixture_id('service')));
 select pg_temp.login_as('super_auth');
-select public.admin_mutate('user_status',pg_temp.fixture_id('provider_user'),
+select public.admin_governance_decision('user_status',pg_temp.fixture_id('provider_user'),
  public.admin_detail('users',pg_temp.fixture_id('provider_user'))->>'version',
  '{"active":true,"reason":"Regression provider account reactivation"}');
-select public.admin_mutate('provider_verify',pg_temp.fixture_id('provider_profile'),
+select public.admin_governance_decision('provider_verify',pg_temp.fixture_id('provider_profile'),
  public.admin_detail('providers',pg_temp.fixture_id('provider_profile'))->>'version',
  '{"status":"Rejected","reason":"Regression provider rejection review"}');
 select pg_temp.login_as('customer_auth');
 select pg_temp.test_assert('rejected provider service is removed from customer discovery',
  (select count(*)=0 from public.services where service_id=pg_temp.fixture_id('service')));
 select pg_temp.login_as('super_auth');
-select public.admin_mutate('provider_verify',pg_temp.fixture_id('provider_profile'),
+select public.admin_governance_decision('provider_verify',pg_temp.fixture_id('provider_profile'),
  public.admin_detail('providers',pg_temp.fixture_id('provider_profile'))->>'version',
  '{"status":"Verified","reason":"Regression provider verification restored"}');
 select public.admin_mutate('category_save',pg_temp.fixture_id('child_category'),
@@ -405,7 +411,7 @@ select public.admin_mutate('refund_request',pg_temp.fixture_id('payment_paid'),
 select pg_temp.test_assert('visible reviews contribute rating average',
  (public.admin_detail('providers',pg_temp.fixture_id('provider_profile'))->>'overall_rating')::numeric=4
  and (public.admin_detail('providers',pg_temp.fixture_id('provider_profile'))->>'total_reviews')::integer=2);
-select public.admin_mutate('review_moderate',pg_temp.fixture_id('review5'),
+select public.admin_governance_decision('review_moderate',pg_temp.fixture_id('review5'),
  public.admin_detail('reviews',pg_temp.fixture_id('review5'))->>'version',
  '{"decision":"hide","reason":"Regression review moderation"}');
 select pg_temp.test_assert('hidden review is excluded from aggregate',
@@ -415,7 +421,7 @@ select pg_temp.login_as('customer_auth');
 select pg_temp.test_assert('hidden review is excluded from customer reads',
  (select count(*)=0 from public.reviews where review_id=pg_temp.fixture_id('review5')));
 select pg_temp.login_as('super_auth');
-select public.admin_mutate('review_moderate',pg_temp.fixture_id('review5'),
+select public.admin_governance_decision('review_moderate',pg_temp.fixture_id('review5'),
  public.admin_detail('reviews',pg_temp.fixture_id('review5'))->>'version',
  '{"decision":"dismiss","reason":"Regression review flag dismissal"}');
 select pg_temp.test_assert('dismissed flag restores visible review aggregate',

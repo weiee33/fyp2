@@ -25,6 +25,9 @@ test('ordered profile preferences and provider directory execute in PostgreSQL',
     create table public.services(service_id uuid primary key,provider_id uuid,category_id uuid,
       service_name text,base_price numeric,pricing_type text,is_active boolean,availability_status boolean);
     create table public.bookings(provider_id uuid,booking_status text);
+    create table test_slots(service_id uuid, day date, slots jsonb);
+    create function private.customer_booking_slots(sid uuid, d date) returns jsonb language sql as
+      $$select coalesce((select slots from public.test_slots where service_id=sid and day=d),'[]'::jsonb)$$;
     create table storage.objects(bucket_id text,name text,owner_id text);
     create function auth.uid() returns uuid language sql as
       $$select nullif(current_setting('test.uid',true),'')::uuid$$;
@@ -61,6 +64,9 @@ test('ordered profile preferences and provider directory execute in PostgreSQL',
     end$$;
   `);
   await db.exec(readFileSync(join(__dirname, '../migrations/20261106062433_customer_explore_preferences.sql'), 'utf8'));
+  await db.exec(`alter table provider_profiles add service_latitude float8, add service_longitude float8, add service_radius_km int;
+    create table saved_addresses(address_id uuid default gen_random_uuid(),customer_id uuid,coordinates text,is_default boolean);`);
+  await db.exec(readFileSync(join(__dirname, '../migrations/20261203120706_customer_directory_recommendations.sql'), 'utf8'));
   const save = (preferences) => db.query(
     "select private.customer_profile_update('Customer', '+60123456789', $1::text[])", [preferences]);
   const directory = async () => (await db.query('select private.customer_provider_directory() as result')).rows[0].result;
@@ -70,12 +76,14 @@ test('ordered profile preferences and provider directory execute in PostgreSQL',
       ['Plumbing', 'Electrical']);
   });
   await t.test('match happens before limit and representative service follows priority', async () => {
+    await db.exec("update provider_profiles set overall_rating=5.9 where business_name='Provider 8'");
     const rows = await directory();
     assert.equal(rows.length, 5);
     assert.equal(rows[0].business_name, 'Provider 8');
     assert.equal(rows[0].service_name, 'Preferred plumbing');
     assert.equal(rows[0].pricing_type, 'Hourly');
     assert.equal(new Set(rows.map(r => r.provider_id)).size, 5);
+    await db.exec("update provider_profiles set overall_rating=5.2 where business_name='Provider 8'");
     await save(['Electrical', 'Plumbing']);
     assert.equal((await directory())[0].business_name, 'Provider 1');
   });
@@ -97,6 +105,32 @@ test('ordered profile preferences and provider directory execute in PostgreSQL',
       assert.equal(rows.length, 5);
       assert.equal(rows[0].business_name, 'Provider 1');
     }
+  });
+  await t.test('thirty bookable appointments outrank five stars with no appointments', async () => {
+    await db.exec('begin');
+    try {
+      await db.exec(`update provider_profiles set overall_rating=case when business_name='Provider 1' then 5 else 4 end,
+        verification_status=case when business_name in ('Provider 1','Provider 2') then 'Verified' else 'Pending' end;
+        insert into test_slots select service_id,(now() at time zone 'Asia/Kuala_Lumpur')::date+1,
+          (select jsonb_agg(n) from generate_series(1,30) n) from services where service_name='Electrical 2'`);
+      assert.deepEqual((await directory()).map(p => [p.business_name,p.overall_rating,p.has_slots]),
+        [['Provider 2',4,true],['Provider 1',5,false]]);
+    } finally { await db.exec('rollback'); }
+  });
+  await t.test('default address radius and distance break ties without fabricating unknown distances', async () => {
+    await db.exec('begin');
+    try {
+      await db.exec(`insert into saved_addresses(customer_id,coordinates,is_default) select customer_id,'3,101',true from customer_profiles;
+        update provider_profiles set overall_rating=4, service_radius_km=10, service_latitude=3,
+        service_longitude=case business_name when 'Provider 2' then 101.01 when 'Provider 3' then 101.02 else 102 end;
+        update provider_profiles set service_longitude=null where business_name='Provider 1'`);
+      const rows=await directory();
+      assert.deepEqual(rows.slice(0,3).map(p=>p.business_name), ['Provider 2','Provider 3','Provider 1']);
+      assert.deepEqual(rows.slice(0,4).map(p=>p.in_coverage), [true,true,null,false]);
+      assert.ok(rows[0].distance_km < rows[1].distance_km);
+      await db.exec("update saved_addresses set coordinates='invalid'");
+      assert.ok((await directory()).every(p=>p.distance_km===null));
+    } finally { await db.exec('rollback'); }
   });
   await t.test('validation and suspended-viewer boundaries remain intact', async () => {
     await assert.rejects(save(Array(21).fill('Electrical')), /valid personal details/);
