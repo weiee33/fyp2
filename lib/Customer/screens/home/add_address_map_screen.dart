@@ -8,6 +8,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/customer_theme.dart';
 import '../../widgets/customer_dialogs.dart';
+import '../../widgets/customer_menu.dart';
 import '../../services/customer_address_service.dart';
 import '../../services/customer_location_service.dart';
 import '../../services/provider_coverage_service.dart';
@@ -118,6 +119,28 @@ class _AddAddressMapScreenState extends State<AddAddressMapScreen> {
     );
     final hasProviderHeader =
         _showCoverage && _coverageError == null && _selectedProvider != null;
+    final providerMenu =
+        _showCoverage && _coverageError == null && _coverage.length > 1
+        ? CustomerMenu<ProviderCoverage>(
+            tooltip: tr('Service providers'),
+            icon: const Icon(Icons.list, color: CustomerTheme.primaryDark),
+            onSelected: (provider) =>
+                setState(() => _selectedProvider = provider),
+            itemBuilder: (_) => [
+              for (final provider in _coverage)
+                PopupMenuItem(
+                  value: provider,
+                  child: CustomerMenuRow(
+                    selected: provider.id == _selectedProvider?.id,
+                    label: tr('{0} · {1} km radius', [
+                      provider.name,
+                      provider.radiusLabel,
+                    ]),
+                  ),
+                ),
+            ],
+          )
+        : null;
     Widget summary;
     if (!_showCoverage) {
       summary = InkWell(
@@ -153,6 +176,7 @@ class _AddAddressMapScreenState extends State<AddAddressMapScreen> {
                 );
               },
             ),
+            if (providerMenu != null) providerMenu,
             visibilityButton,
           ],
         ),
@@ -228,7 +252,7 @@ class _AddAddressMapScreenState extends State<AddAddressMapScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Expanded(
                     child: ConstrainedBox(
@@ -239,27 +263,7 @@ class _AddAddressMapScreenState extends State<AddAddressMapScreen> {
                       ),
                     ),
                   ),
-                  if (_showCoverage &&
-                      _coverageError == null &&
-                      _coverage.length > 1)
-                    PopupMenuButton<ProviderCoverage>(
-                      tooltip: tr('Service providers'),
-                      icon: const Icon(Icons.list),
-                      onSelected: (provider) =>
-                          setState(() => _selectedProvider = provider),
-                      itemBuilder: (_) => [
-                        for (final provider in _coverage)
-                          PopupMenuItem(
-                            value: provider,
-                            child: Text(
-                              tr('{0} · {1} km radius', [
-                                provider.name,
-                                provider.radiusLabel,
-                              ]),
-                            ),
-                          ),
-                      ],
-                    ),
+                  if (!hasProviderHeader && providerMenu != null) providerMenu,
                   if (!hasProviderHeader) visibilityButton,
                 ],
               ),

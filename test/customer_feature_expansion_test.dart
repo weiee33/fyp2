@@ -289,6 +289,10 @@ void main() {
     await t.tap(find.byTooltip('Show service areas'));
     await t.pumpAndSettle();
     for (final label in ['Second · 1.5 km radius', 'First · 10 km radius']) {
+      expect(
+        t.getCenter(find.byTooltip('Service providers')).dy,
+        closeTo(t.getCenter(find.byTooltip('Hide service areas')).dy, 1),
+      );
       await t.tap(find.byTooltip('Service providers'));
       await t.pumpAndSettle();
       await t.tap(find.text(label).last);

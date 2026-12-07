@@ -39,6 +39,24 @@ void main() {
     CustomerAccess.instance.accept({});
     await AppLanguage.instance.select('en');
   });
+  testWidgets('About heading stays centred beside the back button', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        initialRoute: '/about',
+        routes: {
+          '/': (_) => const SizedBox(),
+          '/about': (_) => const CustomerInformationScreen(),
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(BackButton), findsOneWidget);
+    final bar = find.byType(AppBar);
+    final title = find.descendant(of: bar, matching: find.byType(Text));
+    expect(tester.getCenter(title).dx, closeTo(tester.getCenter(bar).dx, .5));
+  });
   for (final locale in ['en', 'zh', 'ms']) {
     testWidgets('$locale long brand headings fit narrow enlarged text', (
       tester,
