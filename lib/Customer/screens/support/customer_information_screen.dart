@@ -83,6 +83,10 @@ class CustomerInformationScreen extends StatelessWidget {
           ];
     return CustomerScaffold(
       appBar: AppBar(
+        centerTitle: true,
+        actions: !privacy && Navigator.canPop(context)
+            ? const [SizedBox(width: kToolbarHeight)]
+            : null,
         toolbarHeight: privacy ? kToolbarHeight : 80,
         title: Text(
           tr(privacy ? 'Privacy' : 'About Local Life Service Assistant'),
