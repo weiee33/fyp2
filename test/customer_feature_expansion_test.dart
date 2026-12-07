@@ -260,6 +260,44 @@ void main() {
     expect(find.byTooltip('Show service areas'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
   });
+  testWidgets('overlapping provider pins can be selected from the list', (
+    t,
+  ) async {
+    const centre = LatLng(3.139, 101.6869);
+    await t.pumpWidget(
+      MaterialApp(
+        home: AddAddressMapScreen(
+          service: addresses.Addresses(),
+          locate: () async => centre,
+          coverageService: ProviderCoverageService(
+            rpc: (_, _) async => [
+              for (final name in ['First', 'Second'])
+                {
+                  'provider_id': name,
+                  'business_name': name,
+                  'service_latitude': centre.latitude,
+                  'service_longitude': centre.longitude,
+                  'service_radius_km': name == 'First' ? 10 : 1.5,
+                  'services': ['Cleaning'],
+                },
+            ],
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Show service areas'));
+    await t.pumpAndSettle();
+    for (final label in ['Second · 1.5 km radius', 'First · 10 km radius']) {
+      await t.tap(find.byTooltip('Service providers'));
+      await t.pumpAndSettle();
+      await t.tap(find.text(label).last);
+      await t.pumpAndSettle();
+      expect(find.text(label), findsOneWidget);
+      expect(find.text('In range'), findsOneWidget);
+    }
+  });
+
   test('coverage uses distance from published pin, not customer city text', () {
     final provider = ProviderCoverage({
       'provider_id': 'p',

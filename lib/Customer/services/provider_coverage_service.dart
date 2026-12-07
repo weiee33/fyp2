@@ -17,6 +17,10 @@ class ProviderCoverage {
       ),
       radiusKm = (data['service_radius_km'] as num).toDouble(),
       services = List<String>.from(data['services'] as List? ?? []);
+  String get radiusLabel => radiusKm == radiusKm.truncateToDouble()
+      ? radiusKm.toStringAsFixed(0)
+      : radiusKm.toString();
+
   bool covers(LatLng point) =>
       const Distance().as(LengthUnit.Meter, centre, point) <= radiusKm * 1000;
 }

@@ -161,7 +161,7 @@ class _AddAddressMapScreenState extends State<AddAddressMapScreen> {
         collapsedShape: const Border(),
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
         title: Text(
-          tr('{0} · {1} km radius', [provider.name, provider.radiusKm.toInt()]),
+          tr('{0} · {1} km radius', [provider.name, provider.radiusLabel]),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontWeight: FontWeight.bold),
@@ -239,6 +239,27 @@ class _AddAddressMapScreenState extends State<AddAddressMapScreen> {
                       ),
                     ),
                   ),
+                  if (_showCoverage &&
+                      _coverageError == null &&
+                      _coverage.length > 1)
+                    PopupMenuButton<ProviderCoverage>(
+                      tooltip: tr('Service providers'),
+                      icon: const Icon(Icons.list),
+                      onSelected: (provider) =>
+                          setState(() => _selectedProvider = provider),
+                      itemBuilder: (_) => [
+                        for (final provider in _coverage)
+                          PopupMenuItem(
+                            value: provider,
+                            child: Text(
+                              tr('{0} · {1} km radius', [
+                                provider.name,
+                                provider.radiusLabel,
+                              ]),
+                            ),
+                          ),
+                      ],
+                    ),
                   if (!hasProviderHeader) visibilityButton,
                 ],
               ),
@@ -585,7 +606,7 @@ class _AddAddressMapScreenState extends State<AddAddressMapScreen> {
                                       child: Semantics(
                                         label: tr(
                                           "{0}, {1} kilometre service radius",
-                                          [p.name, p.radiusKm.toInt()],
+                                          [p.name, p.radiusLabel],
                                         ),
                                         button: true,
                                         child: GestureDetector(

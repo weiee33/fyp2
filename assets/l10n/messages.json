@@ -1,4 +1,5 @@
 {
+  "Service providers": ["服务提供商", "Penyedia perkhidmatan"],
   "Unread booking update": ["未读预约动态", "Kemas kini tempahan belum dibaca"],
   "Booking expired": ["预约已过期", "Tempahan tamat tempoh"],
   "This appointment is no longer available.": ["此预约时段已失效。", "Janji temu ini tidak lagi tersedia."],
