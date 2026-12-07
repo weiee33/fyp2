@@ -52,7 +52,7 @@ select pg_temp.login_as('provider_auth','aal1');
 select pg_temp.test_error('provider cannot use customer APIs','select public.customer_bookings()','42501');
 select public.provider_booking_reply(pg_temp.module_booking(),true);
 select pg_temp.test_error('provider cannot start service before payment',
- $$select public.provider_booking_progress(pg_temp.module_booking(),'In-Progress')$$,'P0001');
+ $$select public.provider_booking_progress(pg_temp.module_booking(),'In-Progress')$$,'P0001','Customer payment must succeed before service starts');
 select pg_temp.login_as('customer_auth','aal1');
 select pg_temp.test_assert('provider approval unlocks payment without fabricating success',
  public.customer_booking_detail(pg_temp.module_booking())->>'can_pay'='true'
