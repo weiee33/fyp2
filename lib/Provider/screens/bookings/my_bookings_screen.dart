@@ -22,6 +22,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
     'Expired'
   ];
 
+  // 保持和 Supabase 数据库中的 Enum 状态完全一致（首字母大写）
   final statusMap = {
     'New': 'Pending',
     'Confirmed': 'Confirmed',
@@ -55,22 +56,37 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
 
       final now = DateTime.now();
       final filteredItems = items.where((b) {
-        final status = (b['booking_status'] ?? '').toString().toLowerCase();
+        final status = (b['booking_status'] ?? '').toString();
 
+        // 1. 过期订单直接放行
         if (currentStatus == 'Expired') {
-          return status == 'expired';
+          return status == 'Expired';
         }
 
-        if (status == 'completed' || status == 'cancelled') {
+        // 2. 只要订单已经被接单或完成，不管时间过没过，都在列表显示
+        if (status == 'Completed' ||
+            status == 'Cancelled' ||
+            status == 'Confirmed' ||
+            status == 'In-Progress') {
           return true;
         }
 
-        final dateStr = b['scheduled_datetime']?.toString() ?? b['booking_date']?.toString();
-        if (dateStr == null) return true;
-        final dt = DateTime.tryParse(dateStr)?.toLocal();
-        if (dt == null) return true;
+        // 3. 只有 Pending 的订单才判断时间（防止已经过期的单子还留在 New 标签里）
+        if (status == 'Pending') {
+          final dateStr = b['booking_date']?.toString() ?? '';
+          final timeStr = b['scheduled_time']?.toString() ?? '00:00:00';
+          if (dateStr.isEmpty) return true;
 
-        return dt.isAfter(now);
+          try {
+            final combinedStr = '${dateStr}T$timeStr';
+            final dt = DateTime.parse(combinedStr);
+            return dt.isAfter(now);
+          } catch (e) {
+            return true;
+          }
+        }
+
+        return true;
       }).toList();
 
       setState(() {
@@ -332,8 +348,13 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
         : amountRaw.toString());
 
     final status = b['booking_status']?.toString() ?? 'Pending';
-    final date = b['booking_date']?.toString() ??
+
+    // 方案 C：拼装日期和时间，确保没有时区问题，显示 2026-12-08 17:00
+    final dateStr = b['booking_date']?.toString() ??
         (isZh ? '日期待定' : (isMs ? 'Tarikh TBD' : 'Date TBA'));
+    final timeRaw = b['scheduled_time']?.toString() ?? '';
+    final timeStr = timeRaw.length >= 5 ? timeRaw.substring(0, 5) : '';
+    final date = timeStr.isNotEmpty ? '$dateStr $timeStr' : dateStr;
 
     return Card(
       elevation: 1,
