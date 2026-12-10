@@ -59,6 +59,20 @@ function jsonSchema(value: any): any {
     .map(([k, v]) => [k, k === 'type' && typeof v === 'string' ? v.toLowerCase() : jsonSchema(v)]));
 }
 
+// Strict response schemas require every property to be present. Represent
+// optional action fields as nullable on the wire. Tool arguments keep their
+// original schema because omitted tool arguments have application defaults.
+function responseSchema(source: any): any {
+  const schema = jsonSchema(source);
+  if (schema.type !== 'object' || !schema.properties) return schema;
+  const required = new Set(schema.required ?? []);
+  for (const [name, field] of Object.entries<any>(schema.properties)) {
+    const nested = responseSchema(field);
+    schema.properties[name] = required.has(name) ? nested : {anyOf: [nested, {type: 'null'}]};
+  }
+  return {...schema, required: Object.keys(schema.properties), additionalProperties: false};
+}
+
 /** Translate only explicit messages/tool results; never replay tool execution. */
 export function openRouterBody(body: any, model: string): any {
   const messages: any[] = [{role: 'system', content: (body.systemInstruction?.parts ?? [])
@@ -106,7 +120,7 @@ export function openRouterBody(body: any, model: string): any {
       max_price: {prompt: 0, completion: 0, request: 0, image: 0}},
     ...(config.temperature !== undefined ? {temperature: config.temperature} : {}),
     ...(config.responseSchema ? {response_format: {type: 'json_schema', json_schema: {
-      name: 'app_response', strict: true, schema: jsonSchema(config.responseSchema),
+      name: 'app_response', strict: true, schema: responseSchema(config.responseSchema),
     }}} : {}),
     ...(declarations.length ? {
       tools: declarations.map((d: any) => ({type: 'function', function: {
@@ -155,7 +169,7 @@ function compatible(model: any, body: any): boolean {
 export function createModelRouter(deps: Dependencies, primary: string, deadline: number, alternateGemini?: string, agentVision = Boolean(alternateGemini)) {
   const models = agentVision
     ? freeModelList(deps.env('OPENROUTER_AGENT_FREE_MODELS') ??
-        'nvidia/nemotron-3.5-super-vl:free,particle-ai/particle-1:free')
+        'meta/muse-ember-1.1:free,nvidia/nemotron-3.5-super-vl:free')
     : freeModelList(deps.env('OPENROUTER_FREE_MODELS'));
   const key = deps.env('OPENROUTER_API_KEY'), geminiKey = deps.env('GEMINI_API_KEY');
   if (!key || !/^gemini-[a-z0-9.-]+$/.test(primary) || (alternateGemini && !/^gemini-[a-z0-9.-]+$/.test(alternateGemini))) throw new ModelFailure();
@@ -212,7 +226,7 @@ export function createModelRouter(deps: Dependencies, primary: string, deadline:
           body: JSON.stringify(router ? openRouterBody(body, model) : {...body,
             generationConfig: {maxOutputTokens: 2048, ...(body.generationConfig as any ?? {}),
               thinkingConfig: {thinkingLevel: 'MINIMAL'}}}),
-          signal: AbortSignal.timeout(Math.min(16000, Math.max(1, deadline - now()))),
+          signal: AbortSignal.timeout(Math.min(agentVision ? 10000 : 16000, Math.max(1, deadline - now()))),
         });
         // fetch resolves when headers arrive; the body can still time out.
         if (r.ok) data = await read(r);

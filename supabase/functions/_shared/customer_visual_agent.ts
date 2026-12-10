@@ -192,6 +192,11 @@ function scopedAction(data: any, locale: string, blocked: number[] | undefined, 
   if (parsed?.decision === 'refuse') return {action: 'handoff', rationale: scopeRefusal(locale)};
   if (parsed?.decision !== 'allow') throw new Failure(502, 'AI Agent returned an invalid scope decision.');
   const {decision, ...action} = parsed;
+  // Strict OpenRouter schemas encode unused fields as null. Drop only the
+  // declared optional fields, then validate the action and its required data.
+  for (const field of controls ? ['target', 'text'] : ['target_x', 'target_y', 'text']) {
+    if (action[field] === null) delete action[field];
+  }
   if (!controls) return visualAction(action, blocked, locale, scroll);
   if (!['click', 'input_text', 'scroll_down', 'scroll_up', 'ask_user', 'handoff'].includes(action.action) ||
       Object.keys(action).some(k => !['action','rationale','target','text'].includes(k)))
