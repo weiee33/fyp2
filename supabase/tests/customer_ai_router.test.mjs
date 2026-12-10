@@ -221,7 +221,7 @@ test('vision outage continues the same reserved step using a visible input witho
 
 test('target-only fallback rejects protected controls, unknown indices, model coordinates and missing scope decisions', async () => {
   for (const change of [{}, {target:10}, {target_x:200,target_y:150}, {decision:null}]) {
-    const f=visualRun({router:()=>reply(JSON.stringify({decision:'allow',action:'click',target:0,rationale:'Click',...change}))},
+    const f=visualRun({env:{OPENROUTER_AGENT_FREE_MODELS:'vendor/offline:free'},router:()=>reply(JSON.stringify({decision:'allow',action:'click',target:0,rationale:'Click',...change}))},
       [{label:'Confirm booking',capability:'handoff',bounds:[0,100,200,250]}]);
     assert.equal((await f.run(1)).status,502);
     assert.deepEqual(f.reservations,[1]);
@@ -255,4 +255,26 @@ test('chat retains its alternate Gemini model when free routing is configured', 
   }}, 'gemini-primary', 100000, 'gemini-alternate', false);
   await generate(body,0);
   assert.deepEqual(models,['gemini-primary','gemini-alternate']);
+});
+
+test('Agent fallback sends a closed schema and accepts unused null fields on consecutive frames', async () => {
+  const f = visualRun({
+    env: {GEMINI_API_KEY: ''},
+    router: () => reply(JSON.stringify({
+      decision: 'allow', action: 'click', rationale: 'Open services.',
+      target_x: 150, target_y: 150, text: null,
+    })),
+  });
+  for (const step of [1, 2, 3]) {
+    const response = await f.run(step);
+    assert.equal(response.status, 200);
+    const action = await response.json();
+    assert.equal(action.action, 'click');
+    assert.ok(!('text' in action));
+    const schema = f.calls.at(-1).body.response_format.json_schema.schema;
+    assert.equal(schema.additionalProperties, false);
+    assert.deepEqual(schema.required, Object.keys(schema.properties));
+    assert.deepEqual(schema.properties.text.anyOf, [{type:'string'}, {type:'null'}]);
+  }
+  assert.deepEqual(f.reservations, [1, 2, 3]);
 });
