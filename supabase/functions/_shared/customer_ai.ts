@@ -130,7 +130,7 @@ export async function handleAssistant(request: Request,deps: Dependencies): Prom
   if(!modelName.test(model)||(fallback&&!modelName.test(fallback)))throw new ApiError(503,'The AI model setting is invalid.');
   // Reserve time to persist the answer or release the lease before the client timeout.
   const generate=deps.env('OPENROUTER_API_KEY')
-   ? createModelRouter(deps,model,deadline-15000)
+   ? createModelRouter(deps,model,deadline-15000,fallback,false)
    : geminiClient(deps,key!,model,fallback,deadline-15000);
   stage='begin_turn';
   const params = {p_conversation_id:conversation,p_request_id:input.request_id,p_message:input.message,p_mode:input.mode??'chat'};

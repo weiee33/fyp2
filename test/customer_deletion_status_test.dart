@@ -4,7 +4,18 @@ import 'package:fyp2/Customer/models/booking_model.dart';
 import 'package:fyp2/Customer/widgets/booking_status.dart';
 
 void main() {
+  test('legacy accepted booking expires thirty minutes after acceptance', () {
+    final accepted = DateTime.utc(2023, 1, 1);
+    final booking = CustomerBooking.fromJson({
+      'booking_status': 'Confirmed',
+      'accepted_at': accepted.toIso8601String(),
+    });
+    expect(booking.paymentDeadline, accepted.add(const Duration(minutes: 30)));
+    expect(booking.displayStatus, 'Expired');
+    expect(booking.expiryTitle, 'Payment window ended');
+  });
   final cases = <(String, String?, String)>[
+    ('Expired', null, 'Expired · Not paid'),
     ('Cancelled', null, 'Not paid'),
     ('Cancelled', 'Success', 'Paid'),
     ('Cancelled', 'Refunded', 'Refunded'),

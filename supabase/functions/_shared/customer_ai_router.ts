@@ -1,7 +1,7 @@
 // Provider routing is server-owned. Clients cannot choose models or pricing.
 export const DEFAULT_FREE_MODELS = [
-  'inclusionai/ling-3.2-flash:free',
-  'baidu/ernie-5.5-flash-preview:free',
+  'meta/muse-ember-1.1:free',
+  'nvidia/nemotron-3.5-super-vl:free',
 ];
 type Dependencies = {
   env: (name: string) => string | undefined;
@@ -152,8 +152,8 @@ function compatible(model: any, body: any): boolean {
 }
 
 /** One router per turn, shared isolate cooldowns. No database writes happen here. */
-export function createModelRouter(deps: Dependencies, primary: string, deadline: number, alternateGemini?: string) {
-  const models = alternateGemini
+export function createModelRouter(deps: Dependencies, primary: string, deadline: number, alternateGemini?: string, agentVision = Boolean(alternateGemini)) {
+  const models = agentVision
     ? freeModelList(deps.env('OPENROUTER_AGENT_FREE_MODELS') ??
         'nvidia/nemotron-3.5-super-vl:free,particle-ai/particle-1:free')
     : freeModelList(deps.env('OPENROUTER_FREE_MODELS'));
@@ -165,13 +165,19 @@ export function createModelRouter(deps: Dependencies, primary: string, deadline:
   const shared = state;
   const googleModels = geminiKey ? [primary, ...(alternateGemini ? [alternateGemini] : [])] : [];
   const failedModels = new Set<string>();
+  let toolModel: string | undefined;
   let selected = geminiKey ? primary : models[0], requests = 0;
   const available = (name: string) => (shared.cooldown.get(name) ?? 0) <= now();
   const cool = (name: string, delay: number) => shared.cooldown.set(name, now() + Math.max(30000, delay));
   return async (body: Record<string, unknown>, _round: number): Promise<any> => {
     const order = [...new Set([selected, ...googleModels, ...models])].filter(x => !failedModels.has(x));
+    // Gemini tool-call signatures belong to the model that produced them.
+    // OpenRouter converts the history to its own tool-call format.
+    const toolHistory = (body.contents as any[] | undefined)?.some(turn =>
+      turn.role === 'model' && turn.parts?.some((part: any) => part.functionCall));
     for (const model of order) {
       if (!available(model)) continue;
+      if (toolHistory && !model.includes('/') && model !== toolModel) continue;
       const router = model.includes('/');
       if (router && !available('openrouter')) continue;
       if (deadline - now() < 1500) throw new NoModelAvailable();
@@ -188,7 +194,11 @@ export function createModelRouter(deps: Dependencies, primary: string, deadline:
             shared.catalogue = {until: now() + 300000, models: data.data};
           } catch { cool('openrouter', 30000); continue; }
         }
-        if (!compatible(shared.catalogue.models.find(x => x.id === model), body)) continue;
+        const entry = shared.catalogue.models.find(x => x.id === model);
+        if (!compatible(entry, body)) {
+          deps.log?.({event: 'ai_model_skipped', model, reason: entry ? 'incompatible' : 'absent'});
+          continue;
+        }
       }
       requests++;
       let r: Response, data: any;
@@ -216,6 +226,7 @@ export function createModelRouter(deps: Dependencies, primary: string, deadline:
       if (r.ok) {
         if (data.error) throw new ModelFailure();
         const result = router ? normalized(data, model) : data;
+        if (result.candidates?.[0]?.content?.parts?.some((part: any) => part.functionCall)) toolModel = model;
         selected = model;
         deps.log?.({event: 'ai_model_selected', model});
         return result;

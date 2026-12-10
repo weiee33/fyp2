@@ -1,6 +1,6 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {readFileSync} = require('node:fs');
+const {readFileSync,readdirSync} = require('node:fs');
 const path = require('node:path');
 const {PGlite} = require('@electric-sql/pglite');
 
@@ -57,6 +57,22 @@ test('customer transitions create the right inbox and private device jobs', asyn
       update public.bookings set booking_status='Pending';
       update public.bookings set booking_status='Cancelled',cancellation_reason='System auto-cancelled: Provider did not accept in time';`);
     assert.deepEqual((await titles()).slice(-2),['Service completion overdue','Provider did not confirm in time']);
+    await db.exec(`alter table public.bookings add column scheduled_datetime timestamptz, add column cancelled_at timestamptz;
+      create table public.booking_status_history(booking_id uuid,new_status text);
+      create role service_role;
+      create table private.customer_deletions(auth_user_id uuid,user_id uuid,completed_at timestamptz);
+      update public.bookings set booking_status='Cancelled',accepted_at=now()-interval '2 days',
+        scheduled_datetime=now()-interval '1 day',cancelled_at=now(),started_at=null,
+        cancellation_reason='System auto-cancelled: Provider did not start the job in time.';
+    `);
+    const migration = readFileSync(path.join(__dirname,'../migrations',readdirSync(path.join(__dirname,'../migrations')).find(f=>f.endsWith('_reconcile_customer_booking_expiry.sql'))),'utf8');
+    await db.exec(migration);
+    assert.equal((await db.query('select booking_status from public.bookings')).rows[0].booking_status,'Expired');
+    await db.exec(`update public.bookings set booking_status='Confirmed';
+      insert into public.bookings(booking_id,customer_id,booking_status,accepted_at)
+      select gen_random_uuid(),customer_id,'Confirmed',now()-interval '31 minutes' from public.customer_profiles;
+      select private.notify_customer_payment_deadlines(); select private.notify_customer_payment_deadlines();`);
+    assert.deepEqual((await db.query('select booking_status from public.bookings order by booking_status')).rows.map(x=>x.booking_status),['Confirmed','Expired']);
     await db.exec('rollback');
   } finally { await db.close(); }
 });

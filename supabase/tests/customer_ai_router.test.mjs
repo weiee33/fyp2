@@ -207,7 +207,8 @@ test('a twelve-step run requires one successful model request per gesture includ
 });
 
 test('vision outage continues the same reserved step using a visible input without sending its screenshot', async () => {
-  const f = visualRun({gemini:()=>new Response('',{status:503}),
+  const f = visualRun({env:{OPENROUTER_AGENT_FREE_MODELS:'vendor/offline:free'},
+    gemini:()=>new Response('',{status:503}),
     router:()=>reply(JSON.stringify({decision:'allow',action:'input_text',target:0,text:'cleaning',rationale:'Search services.'}))});
   const response = await f.run(1);
   assert.equal(response.status, 200);
@@ -242,4 +243,16 @@ test('the routed Agent can reveal controls below the fold without model-generate
     assert.ok(gesture.target_y > gesture.end_y);
     assert.deepEqual(f.reservations,[1]);
   }
+});
+
+test('chat retains its alternate Gemini model when free routing is configured', async () => {
+  const f = fixture();
+  const models = [];
+  const generate = createModelRouter({...f.deps, fetch: async url => {
+    models.push(url.split('/models/')[1].split(':')[0]);
+    if (models.length === 1) return new Response('', {status:429});
+    return Response.json({candidates:[{content:{parts:[{text:'Available services'}]}}]});
+  }}, 'gemini-primary', 100000, 'gemini-alternate', false);
+  await generate(body,0);
+  assert.deepEqual(models,['gemini-primary','gemini-alternate']);
 });
