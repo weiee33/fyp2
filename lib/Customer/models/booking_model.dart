@@ -27,8 +27,19 @@ class CustomerBooking {
 
   String get address => data['customer_address']?.toString() ?? '';
   double get amount => double.tryParse(data['total_amount'].toString()) ?? 0;
-  DateTime? get paymentDeadline =>
-      DateTime.tryParse(data['reservation_expires_at']?.toString() ?? '');
+  DateTime? get paymentDeadline {
+    final deadline = DateTime.tryParse(
+      data['reservation_expires_at']?.toString() ?? '',
+    );
+    if (deadline != null ||
+        hasReceipt ||
+        status != 'Confirmed' && status != 'Expired') {
+      return deadline;
+    }
+    final accepted = DateTime.tryParse(data['accepted_at']?.toString() ?? '');
+    return accepted?.add(const Duration(minutes: 30));
+  }
+
   bool get paymentWindowExpired =>
       !hasReceipt &&
       (data['reservation_expired'] == true ||
@@ -43,8 +54,9 @@ class CustomerBooking {
 
   bool get needsNewBooking =>
       !hasReceipt &&
-      (status == 'Pending' || status == 'Confirmed') &&
-      (paymentWindowExpired || appointmentPassed);
+      (status == 'Expired' ||
+          ((status == 'Pending' || status == 'Confirmed') &&
+              (paymentWindowExpired || appointmentPassed)));
   String get displayStatus => needsNewBooking ? 'Expired' : status;
   bool _reached(String stage) => (data['history'] as List? ?? const [])
       .whereType<Map>()
@@ -59,8 +71,10 @@ class CustomerBooking {
 
   String? get expiryTitle {
     if (status == 'Cancelled') {
-      return data['cancellation_reason'] ==
-              'System auto-cancelled: Provider did not accept in time'
+      return const {
+            'System auto-cancelled: Provider did not accept in time',
+            'System auto-cancelled: Provider did not accept in time.',
+          }.contains(data['cancellation_reason'])
           ? 'Provider did not confirm in time'
           : null;
     }

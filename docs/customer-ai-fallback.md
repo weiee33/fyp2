@@ -7,10 +7,10 @@ server-side router. No Flutter update or client API key is required.
 ## Configuration
 
 Keep `GEMINI_API_KEY` and add `OPENROUTER_API_KEY` in Supabase → Edge Functions →
-Secrets. With no model-list setting, the backend uses these tested defaults:
+Secrets. With no model-list setting, the backend uses these defaults:
 
 ```text
-inclusionai/ling-3.2-flash:free,baidu/ernie-5.5-flash-preview:free
+meta/muse-ember-1.1:free,nvidia/nemotron-3.5-super-vl:free
 ```
 
 An optional secret named `OPENROUTER_FREE_MODELS` can contain a comma-separated
@@ -19,8 +19,7 @@ Only explicit `organization/model:free` IDs are accepted, with at most five
 entries. A paid ID, mixed list, empty list, or automatic router is rejected.
 Removing `OPENROUTER_API_KEY` restores the previous Gemini-only implementation.
 
-The default Ling model supports image requests. ERNIE is text-only and is skipped
-for screenshots/photos. A listed model is not automatically eligible: before
+Chat tries its alternate Gemini model before the free-model list. A listed model is not automatically eligible: before
 using it, the router checks the live catalogue for zero pricing and the required
 tools, structured-output and image capabilities. Catalogue results are cached
 for five minutes. Catalogue failures prevent OpenRouter calls rather than
@@ -72,7 +71,7 @@ provider quotas, cooldowns, deadlines, stream timeouts, refusal handling, schema
 checks, tool-history conversion and no repeated database execution on failover.
 
 Live synthetic checks in Supabase forced a Gemini quota response while using the
-saved OpenRouter key. Both default models accepted app-related questions, refused
+saved OpenRouter key. Both models sampled at the time accepted app-related questions, refused
 an unrelated recipe/prompt-override request, and returned a valid search tool
 call. Ling also read an image and returned the requested JSON. Successful calls
 reported zero cost. These checks used synthetic prompts and did not change any

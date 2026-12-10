@@ -60,7 +60,17 @@ test('account deletion evaluates actual outstanding obligations', async t => {
   await db.exec(readFileSync(join(dir, readdirSync(dir).find(f => f.endsWith('_customer_deletion_booking_anonymization.sql'))), 'utf8'));
   const policy = readFileSync(join(dir,readdirSync(dir).find(f=>f.endsWith('_customer_support_deletion_and_cooldown_display.sql'))),'utf8');
   await db.exec(policy.split('-- Return only')[0]);
+  await db.exec(`alter table bookings add column started_at timestamptz, add column cancelled_at timestamptz, add column cancellation_reason text;
+    create table booking_status_history(booking_id uuid,new_status text);`);
+  await db.exec(readFileSync(join(dir,readdirSync(dir).find(f=>f.endsWith('_reconcile_customer_booking_expiry.sql'))),'utf8'));
   const cases = [
+    ['expired paid no-start', 'Expired','Success', null, 'past', null],
+    ['expired unpaid customer support', 'Expired', null, 'past', 'past', null,
+      `insert into booking_disputes values('${id(3)}','Open','${id(1)}')`],
+    ['expired booking with unsettled payment', 'Expired','Pending','past','past', /payment is still being verified/],
+    ['expired paid booking with pending refund','Expired','Success',null,'past',/refund is still pending/,
+      `insert into refund_requests values('${id(4)}','Processing')`],
+
     ['cancelled, never paid', 'Cancelled', null, 'future', 'future', null],
     ['expired pending reservation', 'Pending', null, 'past', 'future', null],
     ['expired confirmed reservation', 'Confirmed', null, 'past', 'future', null],
